@@ -160,6 +160,160 @@ a {
   content: '';
 }
 
+.epidemic-dashboard {
+  padding: 34px clamp(18px, 5vw, 72px) 40px;
+  background: radial-gradient(ellipse at 85% 0%, rgb(91 171 116 / 13%), transparent 48%), #f3f8f4;
+}
+
+.epidemic-dashboard__content {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.epidemic-dashboard h1 {
+  font-size: clamp(28px, 3vw, 38px);
+}
+
+.epidemic-dashboard__subtitle {
+  margin: 10px 0 22px;
+  color: #64736a;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.epidemic-card {
+  min-height: 270px;
+  padding: 22px 24px 16px;
+  border: 1px solid #dfe9e1;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.epidemic-card__header h2 {
+  margin: 0;
+  color: #1d2b22;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.2px;
+}
+
+.epidemic-card__header p {
+  margin: 6px 0 0;
+  color: #748078;
+  font-size: 12px;
+}
+
+.epidemic-chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 10px;
+  scrollbar-color: #c4d2c8 transparent;
+  scrollbar-width: thin;
+}
+
+.epidemic-chart {
+  display: block;
+  width: 100%;
+  min-width: 620px;
+  height: auto;
+  overflow: visible;
+}
+
+.epidemic-chart__grid-row line {
+  stroke: #e8eee9;
+  stroke-width: 1;
+}
+
+.epidemic-chart__grid-row text,
+.epidemic-chart__x-label {
+  fill: #79857d;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.epidemic-chart__line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.epidemic-chart__point {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.epidemic-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 24px;
+  padding: 2px 0 4px;
+}
+
+.epidemic-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #45534a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.epidemic-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.epidemic-card__note {
+  margin: 10px 0 0;
+  color: #849087;
+  font-size: 10px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.epidemic-message {
+  display: flex;
+  min-height: 230px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #68766d;
+  font-size: 13px;
+  text-align: center;
+}
+
+.epidemic-message p {
+  margin: 0;
+  color: #26372c;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.epidemic-message button {
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--green);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+}
+
+.epidemic-message button:focus-visible {
+  outline: 3px solid #73b98a;
+  outline-offset: 2px;
+}
+
+.epidemic-message--error p {
+  color: #a53d33;
+}
+
 .catalog-layout {
   display: grid;
   min-height: calc(100vh - 78px);
@@ -191,7 +345,8 @@ a {
   letter-spacing: 1.15px;
 }
 
-h1 {
+h1,
+.catalog-panel h2 {
   margin: 0;
   color: #14251b;
   font-size: clamp(25px, 2.2vw, 31px);
@@ -697,6 +852,28 @@ h1 {
     gap: 10px;
   }
 
+  .epidemic-dashboard {
+    padding: 26px 14px 28px;
+  }
+
+  .epidemic-dashboard__subtitle {
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+
+  .epidemic-card {
+    min-height: 240px;
+    padding: 18px 14px 14px;
+  }
+
+  .epidemic-card__header h2 {
+    font-size: 15px;
+  }
+
+  .epidemic-card__header p {
+    line-height: 1.45;
+  }
+
   .catalog-panel {
     height: max(420px, min(72vh, 640px));
     padding: 20px 16px 14px;
@@ -706,7 +883,8 @@ h1 {
     margin-bottom: 15px;
   }
 
-  h1 {
+  h1,
+  .catalog-panel h2 {
     font-size: 26px;
   }
 

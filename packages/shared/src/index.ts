@@ -30,3 +30,15 @@ export interface FacilityCatalogItem {
 export interface FacilityCatalogResponse {
   facilities: FacilityCatalogItem[];
 }
+
+export interface EpidemicCurveWeek {
+  epiYear: number;
+  epiWeek: number;
+  dengue: ContagemPublica;
+  chikungunya: ContagemPublica;
+  zika: ContagemPublica;
+}
+
+export interface EpidemicCurveResponse {
+  weeks: EpidemicCurveWeek[];
+}

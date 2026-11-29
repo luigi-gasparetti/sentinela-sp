@@ -51,6 +51,8 @@ O campo `id_unidade` das notificações é o **código CNES** da unidade notific
 - **ETL em background:** ingere, normaliza e agrega os dados sem bloquear as requisições.
 - **Monólito modular.**
 
+`GET /api/epidemic-curve` agrupa notificações pela semana de início dos sintomas para residentes do município de São Paulo (código IBGE `355030`), completa semanas sem registros com zero e aplica supressão de privacidade às contagens pequenas. A curva apresenta as 52 semanas epidemiológicas mais recentes disponíveis.
+
 ```
 ┌──────────────┐  HTTPS/JSON  ┌──────────────────────────────────────────┐
 │ PWA (React)  │ ───────────▶ │ Backend (Express)                        │

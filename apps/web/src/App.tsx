@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FacilityCatalogItem, FacilityType } from '@sentinela/shared';
 import L from 'leaflet';
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import { EpidemicCurve } from './EpidemicCurve.tsx';
 
 type CatalogStatus = 'loading' | 'ready' | 'error';
 type FacilityFilter = 'all' | FacilityType;
@@ -185,7 +186,7 @@ export function App() {
   return (
     <div className="app-shell">
       <header className="site-header">
-        <a className="brand" href="#inicio" aria-label="Sentinela SP, início">
+        <a className="brand" href="#panorama" aria-label="Sentinela SP, início">
           <span className="brand__mark" aria-hidden="true">
             <span />
           </span>
@@ -194,159 +195,179 @@ export function App() {
           </span>
         </a>
         <nav className="main-nav" aria-label="Navegação principal">
-          <a href="#inicio">Início</a>
-          <a className="main-nav__active" href="#catalogo" aria-current="page">
-            Unidades de saúde
+          <a className="main-nav__active" href="#panorama" aria-current="page">
+            Panorama
           </a>
+          <a href="#catalogo">Unidades de saúde</a>
         </nav>
       </header>
 
-      <main className="catalog-layout" id="inicio">
-        <section className="catalog-panel" id="catalogo" aria-labelledby="catalog-title">
-          <div className="catalog-panel__intro">
-            <p className="eyebrow">ATENDIMENTO EM SÃO PAULO</p>
-            <h1 id="catalog-title">Onde buscar atendimento?</h1>
-            <p className="catalog-subtitle">Encontre UBS e hospitais do município de São Paulo.</p>
-          </div>
-
-          <label className="search-field">
-            <span className="sr-only">Buscar por bairro, nome da unidade ou CEP</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="10.8" cy="10.8" r="6.8" />
-              <path d="m16 16 4.5 4.5" />
-            </svg>
-            <input
-              type="search"
-              placeholder="Busque por bairro, unidade ou CEP"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-
-          <div className="filter-row" role="group" aria-label="Filtrar tipo de unidade">
-            {(
-              [
-                ['all', 'Todas'],
-                ['primary_care', 'UBS'],
-                ['hospital', 'Hospital'],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                className={`filter-chip${filter === value ? ' filter-chip--active' : ''}`}
-                type="button"
-                aria-pressed={filter === value}
-                onClick={() => {
-                  setFilter(value);
-                  setSelectedId(null);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {status === 'loading' ? (
-            <div className="catalog-message" role="status">
-              <span className="loading-spinner" aria-hidden="true" />
-              Carregando unidades de saúde…
-            </div>
-          ) : status === 'error' ? (
-            <div className="catalog-message catalog-message--error" role="alert">
-              <p>Não foi possível carregar o catálogo agora.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setStatus('loading');
-                  setReload((value) => value + 1);
-                }}
-              >
-                Tentar novamente
-              </button>
-            </div>
-          ) : filteredFacilities.length === 0 ? (
-            <div className="catalog-message" role="status">
-              <p>Nenhuma unidade encontrada.</p>
-              <span>Experimente outro nome, bairro ou CEP.</span>
-            </div>
-          ) : (
-            <>
-              <p className="result-count" aria-live="polite">
-                {filteredFacilities.length}{' '}
-                {filteredFacilities.length === 1 ? 'unidade encontrada' : 'unidades encontradas'}
-              </p>
-              <div className="facility-list" aria-label="Unidades de saúde">
-                {filteredFacilities.map((facility) => (
-                  <FacilityCard
-                    key={facility.id}
-                    facility={facility}
-                    selected={facility.id === selectedId}
-                    onSelect={() => setSelectedId(facility.id)}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-
-          <p className="catalog-source">
-            Fonte: Ministério da Saúde · Cadastro de estabelecimentos de saúde
-          </p>
-        </section>
-
-        <section className="map-panel" aria-label="Mapa das unidades de saúde">
-          <div className="map-toolbar">
-            <span className="map-toolbar__title">São Paulo, SP</span>
-            <span className="map-toolbar__count">
-              <span className="map-toolbar__dot" />
-              {mappedCount} {mappedCount === 1 ? 'unidade no mapa' : 'unidades no mapa'}
-            </span>
-          </div>
-          <MapContainer
-            center={defaultCenter}
-            zoom={12}
-            minZoom={10}
-            maxZoom={18}
-            scrollWheelZoom
-            className="facility-map"
-          >
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-            <MapFocus facility={selectedFacility} />
-            {filteredFacilities.map((facility) => {
-              if (facility.latitude === null || facility.longitude === null) return null;
-              return (
-                <Marker
-                  key={facility.id}
-                  position={[facility.latitude, facility.longitude]}
-                  icon={markerIcon(facility.type, facility.id === selectedId)}
-                  eventHandlers={{ click: () => setSelectedId(facility.id) }}
-                >
-                  <Popup>
-                    <strong>{facility.name}</strong>
-                    <br />
-                    {facility.type === 'primary_care' ? 'UBS' : 'Hospital'}
-                    {facility.neighborhood && ` · ${facility.neighborhood}`}
-                  </Popup>
-                </Marker>
-              );
-            })}
-          </MapContainer>
-          <div className="map-legend" aria-label="Legenda do mapa">
-            <span>
-              <i className="map-legend__marker map-legend__marker--ubs">+</i> UBS
-            </span>
-            <span>
-              <i className="map-legend__marker map-legend__marker--hospital">H</i> Hospital
-            </span>
-          </div>
-          {status === 'ready' && mappedCount < filteredFacilities.length && (
-            <p className="map-note">
-              Algumas unidades não têm coordenadas cadastradas e aparecem apenas na lista.
+      <main>
+        <section
+          className="epidemic-dashboard"
+          id="panorama"
+          aria-labelledby="epidemic-dashboard-title"
+        >
+          <div className="epidemic-dashboard__content">
+            <p className="eyebrow">ARBOVIROSES EM SÃO PAULO</p>
+            <h1 id="epidemic-dashboard-title">Panorama de arboviroses</h1>
+            <p className="epidemic-dashboard__subtitle">
+              Acompanhe as notificações semanais de dengue, chikungunya e zika entre moradores do
+              município.
             </p>
-          )}
+            <EpidemicCurve />
+          </div>
         </section>
+
+        <div className="catalog-layout">
+          <section className="catalog-panel" id="catalogo" aria-labelledby="catalog-title">
+            <div className="catalog-panel__intro">
+              <p className="eyebrow">ATENDIMENTO EM SÃO PAULO</p>
+              <h2 id="catalog-title">Onde buscar atendimento?</h2>
+              <p className="catalog-subtitle">
+                Encontre UBS e hospitais do município de São Paulo.
+              </p>
+            </div>
+
+            <label className="search-field">
+              <span className="sr-only">Buscar por bairro, nome da unidade ou CEP</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 4.5 4.5" />
+              </svg>
+              <input
+                type="search"
+                placeholder="Busque por bairro, unidade ou CEP"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+
+            <div className="filter-row" role="group" aria-label="Filtrar tipo de unidade">
+              {(
+                [
+                  ['all', 'Todas'],
+                  ['primary_care', 'UBS'],
+                  ['hospital', 'Hospital'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  className={`filter-chip${filter === value ? ' filter-chip--active' : ''}`}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => {
+                    setFilter(value);
+                    setSelectedId(null);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {status === 'loading' ? (
+              <div className="catalog-message" role="status">
+                <span className="loading-spinner" aria-hidden="true" />
+                Carregando unidades de saúde…
+              </div>
+            ) : status === 'error' ? (
+              <div className="catalog-message catalog-message--error" role="alert">
+                <p>Não foi possível carregar o catálogo agora.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatus('loading');
+                    setReload((value) => value + 1);
+                  }}
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            ) : filteredFacilities.length === 0 ? (
+              <div className="catalog-message" role="status">
+                <p>Nenhuma unidade encontrada.</p>
+                <span>Experimente outro nome, bairro ou CEP.</span>
+              </div>
+            ) : (
+              <>
+                <p className="result-count" aria-live="polite">
+                  {filteredFacilities.length}{' '}
+                  {filteredFacilities.length === 1 ? 'unidade encontrada' : 'unidades encontradas'}
+                </p>
+                <div className="facility-list" aria-label="Unidades de saúde">
+                  {filteredFacilities.map((facility) => (
+                    <FacilityCard
+                      key={facility.id}
+                      facility={facility}
+                      selected={facility.id === selectedId}
+                      onSelect={() => setSelectedId(facility.id)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+
+            <p className="catalog-source">
+              Fonte: Ministério da Saúde · Cadastro de estabelecimentos de saúde
+            </p>
+          </section>
+
+          <section className="map-panel" aria-label="Mapa das unidades de saúde">
+            <div className="map-toolbar">
+              <span className="map-toolbar__title">São Paulo, SP</span>
+              <span className="map-toolbar__count">
+                <span className="map-toolbar__dot" />
+                {mappedCount} {mappedCount === 1 ? 'unidade no mapa' : 'unidades no mapa'}
+              </span>
+            </div>
+            <MapContainer
+              center={defaultCenter}
+              zoom={12}
+              minZoom={10}
+              maxZoom={18}
+              scrollWheelZoom
+              className="facility-map"
+            >
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+              <MapFocus facility={selectedFacility} />
+              {filteredFacilities.map((facility) => {
+                if (facility.latitude === null || facility.longitude === null) return null;
+                return (
+                  <Marker
+                    key={facility.id}
+                    position={[facility.latitude, facility.longitude]}
+                    icon={markerIcon(facility.type, facility.id === selectedId)}
+                    eventHandlers={{ click: () => setSelectedId(facility.id) }}
+                  >
+                    <Popup>
+                      <strong>{facility.name}</strong>
+                      <br />
+                      {facility.type === 'primary_care' ? 'UBS' : 'Hospital'}
+                      {facility.neighborhood && ` · ${facility.neighborhood}`}
+                    </Popup>
+                  </Marker>
+                );
+              })}
+            </MapContainer>
+            <div className="map-legend" aria-label="Legenda do mapa">
+              <span>
+                <i className="map-legend__marker map-legend__marker--ubs">+</i> UBS
+              </span>
+              <span>
+                <i className="map-legend__marker map-legend__marker--hospital">H</i> Hospital
+              </span>
+            </div>
+            {status === 'ready' && mappedCount < filteredFacilities.length && (
+              <p className="map-note">
+                Algumas unidades não têm coordenadas cadastradas e aparecem apenas na lista.
+              </p>
+            )}
+          </section>
+        </div>
       </main>
     </div>
   );

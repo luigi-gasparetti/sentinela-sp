@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
-import type { FacilityCatalogItem } from '@sentinela/shared';
+import type { EpidemicCurveResponse, FacilityCatalogItem } from '@sentinela/shared';
 
 describe('GET /api/health', () => {
   it('responde ok', async () => {
@@ -41,5 +41,32 @@ describe('GET /api/facilities', () => {
 
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ error: 'O catálogo de unidades está indisponível.' });
+  });
+});
+
+describe('GET /api/epidemic-curve', () => {
+  it('returns weekly counts for dengue, chikungunya, and zika', async () => {
+    const curve: EpidemicCurveResponse = {
+      weeks: [
+        {
+          epiYear: 2026,
+          epiWeek: 18,
+          dengue: 20,
+          chikungunya: 0,
+          zika: null,
+        },
+      ],
+    };
+    const res = await request(createApp(undefined, async () => curve)).get('/api/epidemic-curve');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(curve);
+  });
+
+  it('reports when the epidemic curve loader is not configured', async () => {
+    const res = await request(createApp()).get('/api/epidemic-curve');
+
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ error: 'A curva epidêmica está indisponível.' });
   });
 });
