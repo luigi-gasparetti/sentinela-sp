@@ -38,6 +38,8 @@ O Sentinela SP reúne essas informações em uma fonte única, em linguagem aces
 | `/assistencia-a-saude/unidade-basicas-de-saude` | UBS |
 | `/assistencia-a-saude/hospitais-e-leitos` | Hospitais e leitos cadastrados (sem ocupação) |
 
+O cliente HTTP reutilizável do ETL aplica timeout de 60 s e até 3 novas tentativas para falhas de rede, timeout, HTTP 429 e erros 5xx, com espera exponencial limitada a 8 s. A paginação limita páginas a 100 registros e salva checkpoints em `data/checkpoints/demas`; eles são removidos após a carga no banco concluir.
+
 As notificações de **dengue** vêm dos [microdados SINAN do OpenDataSUS](https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Dengue/csv/) (`DENGBR25.csv.zip` e `DENGBR26.csv.zip`), pois o endpoint `/arboviroses/dengue` não responde para anos recentes (#37).
 
 O campo `id_unidade` das notificações é o **código CNES** da unidade notificadora. Ele permite ligar cada notificação ao estabelecimento que a registrou.

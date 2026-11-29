@@ -1,0 +1,6 @@
+{
+  "ubs": [
+    { "id": "ubs-001", "nome": "UBS Vila Mariana", "ibge": "355030" },
+    { "id": "ubs-002", "nome": "UBS Sé", "ibge": "355030" }
+  ]
+}

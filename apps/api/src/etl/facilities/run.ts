@@ -1,6 +1,8 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import { fileURLToPath } from 'node:url';
 import type { NewHealthFacility } from '../../db/schema.ts';
+import { FileCheckpointStore } from '../demas/checkpoint.ts';
 import { paginate, type JsonRecord } from '../demas/paginate.ts';
 import { loadFacilities } from './load.ts';
 import { facilityFromUbs, SAO_PAULO_IBGE, selectCurrentHospitals } from './transform.ts';
@@ -25,9 +27,15 @@ async function main(): Promise<void> {
     throw new Error('DATABASE_URL não definida. Copie o .env.example para .env.');
   }
 
+  const checkpointStore = new FileCheckpointStore(
+    fileURLToPath(new URL('../../../../../data/checkpoints/demas/facilities', import.meta.url)),
+  );
+
   // A API ignora filtros de município nas UBS: percorre o país e filtra aqui.
   const primaryCare: NewHealthFacility[] = [];
-  for await (const record of paginate('/assistencia-a-saude/unidade-basicas-de-saude', 'ubs')) {
+  for await (const record of paginate('/assistencia-a-saude/unidade-basicas-de-saude', 'ubs', {
+    checkpointStore,
+  })) {
     const facility = facilityFromUbs(record);
     if (facility) primaryCare.push(facility);
   }
@@ -36,6 +44,7 @@ async function main(): Promise<void> {
   const hospitalRecords = await collect(
     paginate('/assistencia-a-saude/hospitais-e-leitos', 'hospitais_leitos', {
       params: { uf: 'SP' },
+      checkpointStore,
     }),
     // Só as linhas recentes do município interessam (ver selectCurrentHospitals).
     (record) => String(record.codigo_ibge_do_municipio) === SAO_PAULO_IBGE,
@@ -52,6 +61,7 @@ async function main(): Promise<void> {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   try {
     const result = await loadFacilities(drizzle({ client: pool }), primaryCare, hospitals);
+    await checkpointStore.clearAll();
     console.log(
       `Carga concluída: ${result.primaryCare} UBS (${result.removedPrimaryCare} removidas) e ${result.hospitals} hospitais.`,
     );
