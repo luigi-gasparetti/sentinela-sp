@@ -5,6 +5,7 @@ import type { Doenca } from '@sentinela/shared';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { decodeAgeYears } from './age.ts';
+import { confirmationFromClassification, readEtlNotifications } from './etlSeed.ts';
 import {
   arbovirusNotifications,
   healthFacilities,
@@ -174,21 +175,7 @@ function parseWarningSigns(record: JsonRecord): Record<string, ClinicalIndicator
 }
 
 function parseConfirmation(disease: Disease, value: unknown): boolean | null {
-  const classification = valueAsText(value);
-  if (!classification) return null;
-
-  if (disease === 'dengue' && ['1', '2', '3', '4', '10', '11', '12'].includes(classification)) {
-    return true;
-  }
-  if (disease !== 'dengue' && classification === '1') return true;
-
-  if (
-    (disease === 'dengue' && classification === '5') ||
-    (disease !== 'dengue' && classification === '2')
-  ) {
-    return false;
-  }
-  return null;
+  return confirmationFromClassification(disease, value);
 }
 
 function parseBooleanCode(value: unknown): boolean | null {
@@ -250,7 +237,7 @@ function capacityFromHospital(record: JsonRecord, facilityId: number): NewHospit
   };
 }
 
-function notificationFromRecord(
+export function notificationFromRecord(
   disease: Disease,
   record: JsonRecord,
   facilityIdByCnes: Map<string, number>,
@@ -308,14 +295,26 @@ async function main(): Promise<void> {
 
   const defaultDataDirectory = fileURLToPath(new URL('../../../../data', import.meta.url));
   const dataDirectory = resolve(process.env.SEED_DATA_DIR ?? defaultDataDirectory);
-  const [hospitalRecords, ubsRecords, chikungunyaRecords, dengueRecords, zikaRecords] =
-    await Promise.all([
-      readCollection(dataDirectory, 'hospitais_e_leitos.json', 'hospitais_leitos'),
-      readCollection(dataDirectory, 'unidades_basicas_de_saude.json', 'ubs'),
-      readCollection(dataDirectory, 'chikungunya.json', 'chikungunya'),
-      readCollection(dataDirectory, 'dengue.json', 'dengue'),
-      readCollection(dataDirectory, 'zikavirus.json', 'zikavirus'),
-    ]);
+  const etlDataDirectory = resolve(
+    process.env.ETL_DATA_DIR ?? resolve(defaultDataDirectory, 'processed'),
+  );
+  const useEtlExports =
+    process.env.ETL_DATA_DIR !== undefined || process.env.SEED_DATA_DIR === undefined;
+  const [hospitalRecords, ubsRecords, etlRecords] = await Promise.all([
+    readCollection(dataDirectory, 'hospitais_e_leitos.json', 'hospitais_leitos'),
+    readCollection(dataDirectory, 'unidades_basicas_de_saude.json', 'ubs'),
+    useEtlExports ? readEtlNotifications(etlDataDirectory) : Promise.resolve(null),
+  ]);
+  if (process.env.ETL_DATA_DIR !== undefined && etlRecords === null) {
+    throw new Error(`Nenhuma exportação ETL foi encontrada em ${etlDataDirectory}.`);
+  }
+  const [chikungunyaRecords, dengueRecords, zikaRecords] = etlRecords
+    ? [etlRecords.chikungunya, etlRecords.dengue, etlRecords.zika]
+    : await Promise.all([
+        readCollection(dataDirectory, 'chikungunya.json', 'chikungunya'),
+        readCollection(dataDirectory, 'dengue.json', 'dengue'),
+        readCollection(dataDirectory, 'zikavirus.json', 'zikavirus'),
+      ]);
 
   const primaryCareFacilities = ubsRecords.map(facilityFromUbs);
   const hospitals = hospitalRecords.map(facilityFromHospital);
@@ -384,12 +383,15 @@ async function main(): Promise<void> {
       if (capacitySnapshots.length) {
         await tx.insert(hospitalCapacitySnapshots).values(capacitySnapshots);
       }
-      if (linkedNotifications.length) {
-        await tx.insert(arbovirusNotifications).values(linkedNotifications);
+      const notificationBatchSize = 1000;
+      for (let index = 0; index < linkedNotifications.length; index += notificationBatchSize) {
+        await tx
+          .insert(arbovirusNotifications)
+          .values(linkedNotifications.slice(index, index + notificationBatchSize));
       }
 
       console.log(
-        `Imported ${insertedUbs.length} primary care units, ${insertedHospitals.length} hospitals, ${capacitySnapshots.length} bed snapshots, and ${linkedNotifications.length} notifications.`,
+        `Imported ${insertedUbs.length} primary care units, ${insertedHospitals.length} hospitals, ${capacitySnapshots.length} bed snapshots, and ${linkedNotifications.length} notifications${etlRecords ? ` from ETL exports in ${etlDataDirectory}` : ''}.`,
       );
     });
   } finally {
@@ -397,7 +399,9 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
-  console.error('Sample data import failed:', error);
-  process.exitCode = 1;
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error: unknown) => {
+    console.error('Sample data import failed:', error);
+    process.exitCode = 1;
+  });
+}
