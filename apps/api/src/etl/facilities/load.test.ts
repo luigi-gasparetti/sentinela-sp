@@ -1,14 +1,14 @@
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   arbovirusNotifications,
   healthFacilities,
   hospitalCapacitySnapshots,
   type NewHealthFacility,
 } from '../../db/schema.ts';
-import { loadFacilities } from './load.ts';
+import { loadFacilitiesInTransaction } from './load.ts';
 import type { HospitalWithCapacity } from './transform.ts';
 
 // Localmente, lê o .env da raiz. No CI, DATABASE_URL vem do próprio workflow.
@@ -36,10 +36,11 @@ function hospital(name: string, generalBedsTotal: number): HospitalWithCapacity 
   };
 }
 
-// Precisa de um PostgreSQL com as migrations aplicadas. Sem DATABASE_URL, é pulado.
+// Precisa de um PostgreSQL com o schema sincronizado. Sem DATABASE_URL, é pulado.
 describe.skipIf(!databaseUrl)('loadFacilities', () => {
   let pool: Pool;
-  let db: ReturnType<typeof drizzle>;
+  let db: NodePgDatabase;
+  type TestTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
   beforeAll(() => {
     pool = new Pool({ connectionString: databaseUrl });
@@ -50,68 +51,104 @@ describe.skipIf(!databaseUrl)('loadFacilities', () => {
     await pool.end();
   });
 
-  beforeEach(async () => {
-    await db.delete(arbovirusNotifications);
-    await db.delete(hospitalCapacitySnapshots);
-    await db.delete(healthFacilities);
-  });
+  async function withRollback(run: (tx: TestTransaction) => Promise<void>): Promise<void> {
+    const rollback = Symbol('rollback');
+    let failure: unknown;
+
+    try {
+      await db.transaction(async (tx) => {
+        try {
+          await run(tx);
+        } catch (error) {
+          failure = error;
+        }
+        throw rollback;
+      });
+    } catch (error) {
+      if (error !== rollback) throw error;
+    }
+
+    if (failure !== undefined) throw failure;
+  }
 
   it('grava UBS, hospitais e os leitos de cada hospital', async () => {
-    const result = await loadFacilities(
-      db,
-      [ubs('0000001'), ubs('0000002')],
-      [hospital('Hospital A', 120), hospital('Hospital B', 40)],
-    );
+    await withRollback(async (tx) => {
+      const result = await loadFacilitiesInTransaction(
+        tx,
+        [ubs('9999998'), ubs('9999999')],
+        [hospital('Hospital A', 120), hospital('Hospital B', 40)],
+      );
 
-    expect(result).toEqual({ primaryCare: 2, removedPrimaryCare: 0, hospitals: 2 });
-    const snapshots = await db
-      .select({ name: healthFacilities.name, beds: hospitalCapacitySnapshots.generalBedsTotal })
-      .from(hospitalCapacitySnapshots)
-      .innerJoin(healthFacilities, eq(healthFacilities.id, hospitalCapacitySnapshots.facilityId))
-      .orderBy(healthFacilities.name);
-    expect(snapshots).toEqual([
-      { name: 'Hospital A', beds: 120 },
-      { name: 'Hospital B', beds: 40 },
-    ]);
+      expect(result).toMatchObject({ primaryCare: 2, hospitals: 2 });
+      const snapshots = await tx
+        .select({ name: healthFacilities.name, beds: hospitalCapacitySnapshots.generalBedsTotal })
+        .from(hospitalCapacitySnapshots)
+        .innerJoin(healthFacilities, eq(healthFacilities.id, hospitalCapacitySnapshots.facilityId))
+        .orderBy(healthFacilities.name);
+      expect(snapshots).toEqual([
+        { name: 'Hospital A', beds: 120 },
+        { name: 'Hospital B', beds: 40 },
+      ]);
+    });
   });
 
   it('atualiza UBS pelo CNES mantendo o id e o vínculo das notificações', async () => {
-    await loadFacilities(db, [ubs('0000001', 'Nome antigo')], []);
-    const [before] = await db.select().from(healthFacilities);
-    await db
-      .insert(arbovirusNotifications)
-      .values({ disease: 'dengue', reportingFacilityId: before!.id });
+    await withRollback(async (tx) => {
+      await loadFacilitiesInTransaction(tx, [ubs('9999998', 'Nome antigo')], []);
+      const [before] = await tx
+        .select()
+        .from(healthFacilities)
+        .where(eq(healthFacilities.cnes, '9999998'));
+      const [createdNotification] = await tx
+        .insert(arbovirusNotifications)
+        .values({ disease: 'dengue', reportingFacilityId: before!.id })
+        .returning({ id: arbovirusNotifications.id });
 
-    await loadFacilities(db, [ubs('0000001', 'Nome novo')], []);
+      await loadFacilitiesInTransaction(tx, [ubs('9999998', 'Nome novo')], []);
 
-    const [after] = await db.select().from(healthFacilities);
-    expect(after).toMatchObject({ id: before!.id, name: 'Nome novo' });
-    const [notification] = await db.select().from(arbovirusNotifications);
-    expect(notification!.reportingFacilityId).toBe(before!.id);
+      const [after] = await tx
+        .select()
+        .from(healthFacilities)
+        .where(eq(healthFacilities.cnes, '9999998'));
+      expect(after).toMatchObject({ id: before!.id, name: 'Nome novo' });
+      const [notification] = await tx
+        .select()
+        .from(arbovirusNotifications)
+        .where(eq(arbovirusNotifications.id, createdNotification!.id));
+      expect(notification!.reportingFacilityId).toBe(before!.id);
+    });
   });
 
   it('remove UBS que saíram da fonte', async () => {
-    await loadFacilities(db, [ubs('0000001'), ubs('0000002')], []);
+    await withRollback(async (tx) => {
+      await loadFacilitiesInTransaction(tx, [ubs('9999998'), ubs('9999999')], []);
 
-    const result = await loadFacilities(db, [ubs('0000002')], []);
+      const result = await loadFacilitiesInTransaction(tx, [ubs('9999999')], []);
 
-    expect(result.removedPrimaryCare).toBe(1);
-    const rows = await db.select({ cnes: healthFacilities.cnes }).from(healthFacilities);
-    expect(rows).toEqual([{ cnes: '0000002' }]);
+      expect(result.removedPrimaryCare).toBe(1);
+      const rows = await tx.select({ cnes: healthFacilities.cnes }).from(healthFacilities);
+      expect(rows).toEqual([{ cnes: '9999999' }]);
+    });
   });
 
   it('substitui os hospitais e os leitos a cada carga', async () => {
-    await loadFacilities(db, [], [hospital('Hospital A', 100), hospital('Hospital B', 50)]);
+    await withRollback(async (tx) => {
+      await loadFacilitiesInTransaction(
+        tx,
+        [],
+        [hospital('Hospital A', 100), hospital('Hospital B', 50)],
+      );
 
-    await loadFacilities(db, [], [hospital('Hospital A', 110)]);
+      await loadFacilitiesInTransaction(tx, [], [hospital('Hospital A', 110)]);
 
-    const hospitals = await db
-      .select({ name: healthFacilities.name })
-      .from(healthFacilities)
-      .where(eq(healthFacilities.type, 'hospital'));
-    expect(hospitals).toEqual([{ name: 'Hospital A' }]);
-    const snapshots = await db.select().from(hospitalCapacitySnapshots);
-    expect(snapshots).toHaveLength(1);
-    expect(snapshots[0]!.generalBedsTotal).toBe(110);
+      const hospitals = await tx
+        .select({ name: healthFacilities.name })
+        .from(healthFacilities)
+        .where(eq(healthFacilities.type, 'hospital'));
+      expect(hospitals).toEqual([{ name: 'Hospital A' }]);
+      const snapshots = await tx.select().from(hospitalCapacitySnapshots);
+      expect(snapshots).toHaveLength(1);
+      expect(snapshots[0]!.generalBedsTotal).toBe(110);
+    });
   });
 });

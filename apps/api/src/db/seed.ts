@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import type { Doenca } from '@sentinela/shared';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import { decodeAgeYears } from './age.ts';
 import {
   arbovirusNotifications,
   healthFacilities,
@@ -141,33 +142,6 @@ function parseEpidemiologicalWeek(value: unknown): {
   return { year: null, week: null };
 }
 
-function parseAgeYears(record: JsonRecord, referenceDate: string | null): number | null {
-  const encodedAge = valueAsText(record.nu_idade_n);
-  if (encodedAge && /^\d{4}$/.test(encodedAge)) {
-    const value = Number(encodedAge.slice(1));
-    const unit = encodedAge[0];
-    if (unit === '4' && value <= 120) return value;
-    if (['1', '2', '3'].includes(unit ?? '')) return 0;
-  }
-
-  const legacyAge = valueAsText(record.nu_idade);
-  const legacyMatch = legacyAge?.match(/^([A-Za-z])(\d{3})$/);
-  if (legacyMatch) {
-    const unit = legacyMatch[1]?.toUpperCase();
-    const value = Number(legacyMatch[2]);
-    if (unit === 'A' && value <= 120) return value;
-    if (['D', 'M', 'H'].includes(unit ?? '')) return 0;
-  }
-
-  const birthYear = parseInteger(record.ano_nasc);
-  const eventYear = referenceDate ? Number(referenceDate.slice(0, 4)) : null;
-  if (birthYear && eventYear && eventYear >= birthYear) {
-    const age = eventYear - birthYear;
-    return age <= 120 ? age : null;
-  }
-  return null;
-}
-
 function parseIndicator(value: unknown): ClinicalIndicatorStatus {
   switch (valueAsText(value)) {
     case '1':
@@ -292,7 +266,12 @@ function notificationFromRecord(
     symptomOnsetAt,
     onsetEpiYear: epiWeek.year ?? parseInteger(record.nu_ano),
     onsetEpiWeek: epiWeek.week,
-    ageYears: parseAgeYears(record, symptomOnsetAt ?? notifiedAt),
+    ageYears: decodeAgeYears(
+      record.nu_idade_n,
+      record.nu_idade,
+      parseInteger(record.ano_nasc),
+      symptomOnsetAt ?? notifiedAt,
+    ),
     residenceMunicipalityCode: sourceCode(record.id_mn_resi),
     notifyingMunicipalityCode: sourceCode(record.id_municip),
     reportingFacilityCnes: cnes,

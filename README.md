@@ -51,6 +51,10 @@ O campo `id_unidade` das notificações é o **código CNES** da unidade notific
 - **ETL em background:** ingere, normaliza e agrega os dados sem bloquear as requisições.
 - **Monólito modular.**
 
+`GET /api/epidemic-curve` agrupa notificações pela semana de início dos sintomas para residentes do município de São Paulo (código IBGE `355030`), completa semanas sem registros com zero e aplica supressão primária e complementar às contagens pequenas. A resposta inclui o total de arboviroses, os totais por doença, os anos com dados e a distribuição etária do ano mais recente. A comparação visual alinha as semanas epidemiológicas do ano mais recente e do ano anterior, quando disponíveis.
+
+As faixas etárias são fixas: 0–14, 15–29, 30–59 e 60 anos ou mais. A idade é decodificada do campo SINAN `NU_IDADE_N` (unidade 4 em anos; unidades 1–3 representam menos de um ano), com fallback para idade legada e ano de nascimento. Registros sem idade válida não entram na distribuição etária. Células de 1 a 4 e células complementares são exibidas como suprimidas, nunca como zero.
+
 ```
 ┌──────────────┐  HTTPS/JSON  ┌──────────────────────────────────────────┐
 │ PWA (React)  │ ───────────▶ │ Backend (Express)                        │
@@ -82,7 +86,7 @@ npm run dev:web   # http://localhost:5173
 O PostgreSQL local fica disponível em `localhost:5432`. Para importar os
 arquivos JSON de exemplo, coloque-os em `data/` (ignorado pelo Git) ou defina
 `SEED_DATA_DIR` no `.env` com o caminho da pasta. `make db-setup` inicia o
-PostgreSQL, sincroniza o schema e importa os dados. Ele não sobrescreve tabelas
+PostgreSQL, sincroniza o schema sem apagar dados existentes e importa os dados. Ele não sobrescreve tabelas
 que já tenham dados; para executar as etapas separadamente, use:
 
 ```bash
