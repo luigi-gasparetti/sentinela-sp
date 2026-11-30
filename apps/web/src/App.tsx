@@ -3,6 +3,7 @@ import type { FacilityCatalogItem, FacilityType } from '@sentinela/shared';
 import L from 'leaflet';
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import { EpidemicCurve } from './EpidemicCurve.tsx';
+import { SymptomReport } from './SymptomReport.tsx';
 
 type CatalogStatus = 'loading' | 'ready' | 'error';
 type FacilityFilter = 'all' | FacilityType;
@@ -128,10 +129,23 @@ function FacilityCard({
 export function App() {
   const [facilities, setFacilities] = useState<FacilityCatalogItem[]>([]);
   const [status, setStatus] = useState<CatalogStatus>('loading');
+  const [activeSection, setActiveSection] = useState<'panorama' | 'relato' | 'catalogo'>(
+    'panorama',
+  );
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FacilityFilter>('all');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const updateActiveSection = () => {
+      const section = window.location.hash.slice(1);
+      setActiveSection(section === 'relato' || section === 'catalogo' ? section : 'panorama');
+    };
+    window.addEventListener('hashchange', updateActiveSection);
+    updateActiveSection();
+    return () => window.removeEventListener('hashchange', updateActiveSection);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -195,10 +209,27 @@ export function App() {
           </span>
         </a>
         <nav className="main-nav" aria-label="Navegação principal">
-          <a className="main-nav__active" href="#panorama" aria-current="page">
+          <a
+            className={activeSection === 'panorama' ? 'main-nav__active' : undefined}
+            href="#panorama"
+            aria-current={activeSection === 'panorama' ? 'location' : undefined}
+          >
             Panorama
           </a>
-          <a href="#catalogo">Unidades de saúde</a>
+          <a
+            className={activeSection === 'relato' ? 'main-nav__active' : undefined}
+            href="#relato"
+            aria-current={activeSection === 'relato' ? 'location' : undefined}
+          >
+            Relato de sintomas
+          </a>
+          <a
+            className={activeSection === 'catalogo' ? 'main-nav__active' : undefined}
+            href="#catalogo"
+            aria-current={activeSection === 'catalogo' ? 'location' : undefined}
+          >
+            Unidades de saúde
+          </a>
         </nav>
       </header>
 
@@ -218,6 +249,8 @@ export function App() {
             <EpidemicCurve />
           </div>
         </section>
+
+        <SymptomReport facilities={facilities} catalogStatus={status} />
 
         <div className="catalog-layout">
           <section className="catalog-panel" id="catalogo" aria-labelledby="catalog-title">

@@ -56,6 +56,8 @@ O campo `id_unidade` das notificações é o **código CNES** da unidade notific
 
 As faixas etárias são fixas: 0–14, 15–29, 30–59 e 60 anos ou mais. A idade é decodificada do campo SINAN `NU_IDADE_N` (unidade 4 em anos; unidades 1–3 representam menos de um ano), com fallback para idade legada e ano de nascimento. Registros sem idade válida não entram na distribuição etária. Células de 1 a 4 e células complementares são exibidas como suprimidas, nunca como zero.
 
+O relato de sintomas não é enviado nem salvo: a seleção e a localização do navegador permanecem na página, que calcula a rota e ordena unidades no próprio cliente. `GET /api/symptom-frequency` fornece apenas padrões agregados de fichas completas e confirmadas de chikungunya e zika para residentes de São Paulo no ano corrente; contagens pequenas e complementares são suprimidas com o mesmo limiar de privacidade. O encaminhamento diferencia Atenção Primária e urgência por sinais de alerta, sem sugerir diagnóstico, e mantém visível o aviso para procurar atendimento imediato e ligar 192 em emergências.
+
 ```
 ┌──────────────┐  HTTPS/JSON  ┌──────────────────────────────────────────┐
 │ PWA (React)  │ ───────────▶ │ Backend (Express)                        │
