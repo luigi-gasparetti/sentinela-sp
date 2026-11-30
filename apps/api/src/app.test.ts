@@ -1,7 +1,11 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
-import type { EpidemicCurveResponse, FacilityCatalogItem } from '@sentinela/shared';
+import type {
+  EpidemicCurveResponse,
+  FacilityCatalogItem,
+  HospitalBedCapacityResponse,
+} from '@sentinela/shared';
 
 describe('GET /api/health', () => {
   it('responde ok', async () => {
@@ -59,6 +63,10 @@ describe('GET /api/epidemic-curve', () => {
       ],
       availableYears: [2026],
       ageGroups: [],
+      hospitalizationByAge: {
+        ageGroups: [],
+        overallProportion: null,
+      },
     };
     const res = await request(createApp(undefined, async () => curve)).get('/api/epidemic-curve');
 
@@ -71,5 +79,27 @@ describe('GET /api/epidemic-curve', () => {
 
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ error: 'A curva epidêmica está indisponível.' });
+  });
+});
+
+describe('GET /api/hospital-bed-capacity', () => {
+  it('returns registered general and complementary beds without occupancy data', async () => {
+    const capacity: HospitalBedCapacityResponse = {
+      generalBeds: 125,
+      complementaryBeds: 18,
+    };
+    const res = await request(createApp(undefined, undefined, async () => capacity)).get(
+      '/api/hospital-bed-capacity',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(capacity);
+  });
+
+  it('reports when the registered bed capacity loader is not configured', async () => {
+    const res = await request(createApp()).get('/api/hospital-bed-capacity');
+
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ error: 'A capacidade de leitos está indisponível.' });
   });
 });

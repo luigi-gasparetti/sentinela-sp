@@ -50,12 +50,47 @@ async function main(): Promise<void> {
     (record) => String(record.codigo_ibge_do_municipio) === SAO_PAULO_IBGE,
     'Hospitais (SP)',
   );
-  const hospitals = selectCurrentHospitals(hospitalRecords);
-  console.log(`Hospitais atuais no município: ${hospitals.length}`);
+  const hospitalTypeCodes = [
+    ...new Set(
+      hospitalRecords
+        .map((record) => Number(record.codigo_do_tipo_da_unidade))
+        .filter((code) => Number.isInteger(code) && code > 0),
+    ),
+  ];
+  const hospitalLocationRecords: JsonRecord[] = [];
+  for (const typeCode of hospitalTypeCodes) {
+    const records = await collect(
+      paginate('/cnes/estabelecimentos', 'estabelecimentos', {
+        params: {
+          codigo_municipio: SAO_PAULO_IBGE,
+          codigo_uf: '35',
+          codigo_tipo_unidade: String(typeCode),
+        },
+        pageSize: 20,
+        checkpointStore,
+      }),
+      (record) =>
+        String(record.codigo_municipio) === SAO_PAULO_IBGE &&
+        Number(record.codigo_tipo_unidade) === typeCode,
+      `Coordenadas CNES tipo ${typeCode}`,
+    );
+    hospitalLocationRecords.push(...records);
+  }
+
+  const hospitals = selectCurrentHospitals(hospitalRecords, hospitalLocationRecords);
+  const hospitalsWithCoordinates = hospitals.filter(
+    ({ facility }) => facility.latitude !== null && facility.longitude !== null,
+  ).length;
+  console.log(
+    `Hospitais atuais no município: ${hospitals.length} (${hospitalsWithCoordinates} com coordenadas)`,
+  );
 
   // Uma resposta vazia indica problema na fonte; carregá-la apagaria os dados atuais.
   if (primaryCare.length === 0 || hospitals.length === 0) {
     throw new Error('A fonte não devolveu UBS ou hospitais do município. Carga abortada.');
+  }
+  if (hospitalsWithCoordinates === 0) {
+    throw new Error('A fonte CNES não devolveu coordenadas para nenhum hospital. Carga abortada.');
   }
 
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });

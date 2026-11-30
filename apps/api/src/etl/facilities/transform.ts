@@ -64,6 +64,138 @@ function coordinatesInSaoPaulo(
   return { latitude: latitude.toFixed(6), longitude: longitude.toFixed(6) };
 }
 
+function matchText(value: unknown): string | null {
+  const result = text(value)
+    ?.normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  return result || null;
+}
+
+function matchStreet(value: unknown): string | null {
+  const result = text(value)
+    ?.normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+  const tokens = result?.match(/[A-Z0-9]+/g);
+  if (!tokens?.length) return null;
+
+  const aliases: Record<string, string> = {
+    AL: 'ALAMEDA',
+    AV: 'AVENIDA',
+    AVN: 'AVENIDA',
+    BRIG: 'BRIGADEIRO',
+    CEL: 'CORONEL',
+    DEP: 'DEPUTADO',
+    DES: 'DESEMBARGADOR',
+    DR: 'DOUTOR',
+    EST: 'ESTRADA',
+    GOV: 'GOVERNADOR',
+    MAL: 'MARECHAL',
+    PC: 'PRACA',
+    PCA: 'PRACA',
+    PRES: 'PRESIDENTE',
+    R: 'RUA',
+    ROD: 'RODOVIA',
+    TR: 'TRAVESSA',
+  };
+  const normalized = tokens.map((token) => aliases[token] ?? token);
+  if (
+    ['ALAMEDA', 'AVENIDA', 'ESTRADA', 'LARGO', 'PRACA', 'RODOVIA', 'RUA', 'TRAVESSA'].includes(
+      normalized[0] ?? '',
+    )
+  ) {
+    normalized.shift();
+  }
+  return normalized.join('') || null;
+}
+
+function coordinatesForHospital(
+  hospital: JsonRecord,
+  locations: JsonRecord[],
+): { latitude: string | null; longitude: string | null } {
+  const typeCode = integer(hospital.codigo_do_tipo_da_unidade);
+  const name = matchText(hospital.nome_do_hospital);
+  const street = matchStreet(hospital.enderco_do_hospital);
+  const number = matchText(hospital.numero_do_endereco_do_hospital);
+  const zip = postalCode(hospital.numero_do_cep_do_hospital);
+  if (typeCode === null) return { latitude: null, longitude: null };
+
+  const candidates = locations.flatMap((location) => {
+    const coordinates = coordinatesInSaoPaulo(
+      coordinate(location.latitude_estabelecimento_decimo_grau),
+      coordinate(location.longitude_estabelecimento_decimo_grau),
+    );
+    if (coordinates.latitude === null || coordinates.longitude === null) return [];
+    return [
+      {
+        typeCode: integer(location.codigo_tipo_unidade),
+        name: matchText(location.nome_fantasia),
+        street: matchStreet(location.endereco_estabelecimento),
+        number: matchText(location.numero_estabelecimento),
+        zip: postalCode(location.codigo_cep_estabelecimento),
+        coordinates,
+      },
+    ];
+  });
+
+  const rules = [
+    (location: (typeof candidates)[number]) =>
+      name !== null &&
+      street !== null &&
+      number !== null &&
+      zip !== null &&
+      location.name === name &&
+      location.street === street &&
+      location.number === number &&
+      location.zip === zip,
+    (location: (typeof candidates)[number]) =>
+      street !== null &&
+      number !== null &&
+      zip !== null &&
+      location.street === street &&
+      location.number === number &&
+      location.zip === zip,
+    (location: (typeof candidates)[number]) =>
+      name !== null &&
+      street !== null &&
+      number !== null &&
+      location.name === name &&
+      location.street === street &&
+      location.number === number,
+    (location: (typeof candidates)[number]) =>
+      name !== null && zip !== null && location.name === name && location.zip === zip,
+  ];
+
+  const resolve = (
+    entries: typeof candidates,
+    matchingRules: typeof rules,
+  ): (typeof candidates)[number]['coordinates'] | null => {
+    for (const rule of matchingRules) {
+      const coordinates = new Map(
+        entries
+          .filter(rule)
+          .map(({ coordinates }) => [
+            `${coordinates.latitude},${coordinates.longitude}`,
+            coordinates,
+          ]),
+      );
+      if (coordinates.size > 0) {
+        return coordinates.size === 1 ? [...coordinates.values()][0]! : null;
+      }
+    }
+    return null;
+  };
+
+  const typeMatches = resolve(
+    candidates.filter((location) => location.typeCode === typeCode),
+    rules,
+  );
+  const strictFallback = typeMatches ?? resolve(candidates, rules.slice(0, 2));
+  return strictFallback ?? { latitude: null, longitude: null };
+}
+
 /**
  * Converte um registro de `/assistencia-a-saude/unidade-basicas-de-saude`.
  * Devolve `null` para unidades fora do município ou sem CNES válido.
@@ -103,9 +235,14 @@ function hospitalKey(record: JsonRecord): string | null {
  * - um hospital é identificado por nome + endereço + número;
  * - só entram hospitais com alguma linha recente (com código IBGE), o que deixa de fora
  *   os que só aparecem em períodos antigos (fechados ou recadastrados);
- * - os leitos vêm da última linha recente de cada hospital.
+ * - os leitos vêm da última linha recente de cada hospital;
+ * - as coordenadas vêm do cadastro CNES e são associadas por tipo, nome e endereço;
+ *   se a classificação divergir, só se aceita correspondência inequívoca do endereço completo.
  */
-export function selectCurrentHospitals(records: Iterable<JsonRecord>): HospitalWithCapacity[] {
+export function selectCurrentHospitals(
+  records: Iterable<JsonRecord>,
+  locationRecords: JsonRecord[] = [],
+): HospitalWithCapacity[] {
   const latestByHospital = new Map<string, JsonRecord>();
 
   for (const record of records) {
@@ -129,6 +266,7 @@ export function selectCurrentHospitals(records: Iterable<JsonRecord>): HospitalW
       streetNumber: text(record.numero_do_endereco_do_hospital),
       addressComplement: text(record.complemento_do_endereco_do_hospital),
       postalCode: postalCode(record.numero_do_cep_do_hospital),
+      ...coordinatesForHospital(record, locationRecords),
     },
     capacity: {
       generalBedsTotal: integer(record.quantidade_total_de_leitos_do_hosptial),

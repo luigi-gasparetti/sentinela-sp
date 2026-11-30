@@ -57,8 +57,24 @@ export interface EpidemicAgeGroup {
   zika: ContagemPublica;
 }
 
+export interface EpidemicHospitalizationAgeGroup {
+  ageGroup: AgeGroupKey;
+  proportion: number | null;
+}
+
+export interface EpidemicHospitalizationByAge {
+  ageGroups: EpidemicHospitalizationAgeGroup[];
+  overallProportion: number | null;
+}
+
+export interface HospitalBedCapacityResponse {
+  generalBeds: number | null;
+  complementaryBeds: number | null;
+}
+
 export interface EpidemicCurveResponse {
   weeks: EpidemicCurveWeek[];
   availableYears: number[];
   ageGroups: EpidemicAgeGroup[];
+  hospitalizationByAge: EpidemicHospitalizationByAge;
 }

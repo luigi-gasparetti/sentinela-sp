@@ -1,9 +1,18 @@
 import { createApp } from './app.ts';
-import { and, count, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { arbovirusNotifications, healthFacilities } from './db/schema.ts';
-import { buildAgeDistribution, buildEpidemicCurve } from './epidemiology/epidemicCurve.ts';
+import {
+  arbovirusNotifications,
+  healthFacilities,
+  hospitalCapacitySnapshots,
+} from './db/schema.ts';
+import {
+  buildAgeDistribution,
+  buildEpidemicCurve,
+  buildHospitalizationByAge,
+} from './epidemiology/epidemicCurve.ts';
+import { buildRegisteredBedCapacity } from './facilities/bedCapacity.ts';
 import { DOENCAS } from '@sentinela/shared';
 
 const port = Number(process.env.PORT ?? 3000);
@@ -88,12 +97,19 @@ createApp(
     );
 
     const latestWeek = curve.weeks[curve.weeks.length - 1];
-    if (!latestWeek) return { ...curve, ageGroups: buildAgeDistribution([]) };
+    if (!latestWeek) {
+      return {
+        ...curve,
+        ageGroups: buildAgeDistribution([]),
+        hospitalizationByAge: buildHospitalizationByAge([]),
+      };
+    }
 
     const ageRows = await db
       .select({
         disease: arbovirusNotifications.disease,
         ageYears: arbovirusNotifications.ageYears,
+        wasHospitalized: arbovirusNotifications.wasHospitalized,
         total: count(),
       })
       .from(arbovirusNotifications)
@@ -109,7 +125,11 @@ createApp(
           lte(arbovirusNotifications.ageYears, 120),
         ),
       )
-      .groupBy(arbovirusNotifications.disease, arbovirusNotifications.ageYears);
+      .groupBy(
+        arbovirusNotifications.disease,
+        arbovirusNotifications.ageYears,
+        arbovirusNotifications.wasHospitalized,
+      );
 
     return {
       ...curve,
@@ -120,7 +140,41 @@ createApp(
             : [{ disease: row.disease, ageYears: row.ageYears, total: row.total }],
         ),
       ),
+      hospitalizationByAge: buildHospitalizationByAge(
+        ageRows.flatMap((row) =>
+          row.ageYears === null || row.wasHospitalized === null
+            ? []
+            : [
+                {
+                  ageYears: row.ageYears,
+                  wasHospitalized: row.wasHospitalized,
+                  total: row.total,
+                },
+              ],
+        ),
+      ),
     };
+  },
+  async () => {
+    const rows = await db
+      .select({
+        facilityId: healthFacilities.id,
+        observedAt: hospitalCapacitySnapshots.observedAt,
+        generalBedsTotal: hospitalCapacitySnapshots.generalBedsTotal,
+        intensiveCareBedsTotal: hospitalCapacitySnapshots.intensiveCareBedsTotal,
+      })
+      .from(hospitalCapacitySnapshots)
+      .innerJoin(healthFacilities, eq(healthFacilities.id, hospitalCapacitySnapshots.facilityId))
+      .where(
+        and(
+          eq(healthFacilities.type, 'hospital'),
+          eq(healthFacilities.stateCode, 'SP'),
+          eq(healthFacilities.municipalityCode, '355030'),
+        ),
+      )
+      .orderBy(desc(hospitalCapacitySnapshots.observedAt));
+
+    return buildRegisteredBedCapacity(rows);
   },
 ).listen(port, () => {
   console.log(`API em http://localhost:${port}`);

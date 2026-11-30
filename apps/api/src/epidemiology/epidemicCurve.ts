@@ -6,8 +6,9 @@ import {
   type Doenca,
   type EpidemicAgeGroup,
   type EpidemicCurveWeek,
+  type EpidemicHospitalizationByAge,
 } from '@sentinela/shared';
-import { suppressGroup } from '../privacy/suppression.ts';
+import { suppressGroup, suppressProportion } from '../privacy/suppression.ts';
 
 export interface GroupedEpidemicCount {
   disease: Doenca;
@@ -19,6 +20,12 @@ export interface GroupedEpidemicCount {
 export interface GroupedAgeCount {
   disease: Doenca;
   ageYears: number;
+  total: number;
+}
+
+export interface GroupedHospitalizationCount {
+  ageYears: number;
+  wasHospitalized: boolean;
   total: number;
 }
 
@@ -195,4 +202,49 @@ export function buildAgeDistribution(rows: readonly GroupedAgeCount[]): Epidemic
       zika: publicCounts[2] ?? null,
     };
   });
+}
+
+export function buildHospitalizationByAge(
+  rows: readonly GroupedHospitalizationCount[],
+): EpidemicHospitalizationByAge {
+  const countsByGroup = new Map<AgeGroupKey, { known: number; hospitalized: number }>(
+    AGE_GROUPS.map(({ key }) => [key, { known: 0, hospitalized: 0 }]),
+  );
+  const countsForGroup = (group: AgeGroupKey): { known: number; hospitalized: number } => {
+    const counts = countsByGroup.get(group);
+    if (!counts) throw new Error(`Faixa etária não inicializada: ${group}.`);
+    return counts;
+  };
+
+  for (const row of rows) {
+    if (!Number.isInteger(row.ageYears) || row.ageYears < 0 || row.ageYears > 120) {
+      throw new RangeError(`Idade inválida para proporção de internações: ${row.ageYears}.`);
+    }
+    assertCount(row.total);
+    const counts = countsForGroup(ageGroupFor(row.ageYears));
+    counts.known += row.total;
+    if (row.wasHospitalized) counts.hospitalized += row.total;
+  }
+
+  const ageCounts = AGE_GROUPS.map(({ key }) => countsForGroup(key));
+  const publicHospitalizedCounts = suppressGroup(
+    ageCounts.map(({ hospitalized }) => hospitalized),
+  ).cells;
+  const ageGroups = AGE_GROUPS.map(({ key }, index) => {
+    const counts = countsForGroup(key);
+    const proportion = suppressProportion(counts.hospitalized, counts.known).proportion;
+    return {
+      ageGroup: key,
+      proportion: publicHospitalizedCounts[index] == null ? null : proportion,
+    };
+  });
+  const totalHospitalized = ageCounts.reduce((sum, { hospitalized }) => sum + hospitalized, 0);
+  const totalKnown = ageCounts.reduce((sum, { known }) => sum + known, 0);
+
+  return {
+    ageGroups,
+    overallProportion: ageGroups.every(({ proportion }) => proportion !== null)
+      ? suppressProportion(totalHospitalized, totalKnown).proportion
+      : null,
+  };
 }
