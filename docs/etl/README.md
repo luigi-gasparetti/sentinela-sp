@@ -5,8 +5,9 @@
 O ETL de arboviroses obtém notificações epidemiológicas de diferentes fontes oficiais do Ministério da Saúde, normaliza os registros, avalia sua qualidade e disponibiliza os resultados em arquivos JSON.
 
 Atualmente, são utilizadas duas fontes:
+
 - **DEMAS:** chikungunya e Zika, por meio da API de Dados Abertos.
-- **SINAN:** dengue, por meio dos arquivos anuais disponibilizados em formato Parquet.
+- **SINAN:** dengue, por meio dos arquivos anuais disponibilizados em formato Parquet pelo OpenDataSUS.
 
 O processamento é dividido nas seguintes etapas:
 
@@ -20,15 +21,7 @@ As duas fontes utilizam o mesmo processamento de normalização, validação e e
 
 ## 2. Fonte de dados
 
-A fonte utilizada é a API de Dados Abertos do Ministério da Saúde.
-
-Endpoints:
-
-- Dengue: https://apidadosabertos.saude.gov.br/arboviroses/dengue
-- Chikungunya: https://apidadosabertos.saude.gov.br/arboviroses/chikungunya
-- Zika: https://apidadosabertos.saude.gov.br/arboviroses/zikavirus
-
-### 2.1. Consulta e paginação DEMAS
+#### Consulta e paginação
 
 As consultas utilizam os seguintes parâmetros:
 
@@ -36,11 +29,13 @@ As consultas utilizam os seguintes parâmetros:
 |---|---|
 | `id_municip` | Código do município de notificação |
 | `limit` | Quantidade máxima de registros por página |
-| `offset` | Deslocamento em linhas a partir do primeiro registro |
+| `offset` | Deslocamento em registros a partir do primeiro registro |
 
 O limite padrão é de 1.000 registros por página, sendo esse também o limite máximo aceito pelo cliente.
 
-A paginação utiliza deslocamentos em linhas. O primeiro pedido utiliza `offset=0`, e cada requisição seguinte incrementa o deslocamento pelo limite da página. Por exemplo, com limite de 1.000 registros, os offsets utilizados são `0`, `1000`, `2000` e assim sucessivamente.
+A paginação utiliza deslocamentos em registros. O primeiro pedido utiliza `offset=0`, e cada requisição seguinte incrementa o deslocamento pelo limite da página. Por exemplo, com limite de 1.000 registros, os offsets utilizados são `0`, `1000`, `2000` e assim sucessivamente.
+
+Esse comportamento corresponde à convenção documentada pela API: o parâmetro `pagina`, quando utilizado, equivale a definir `offset = (pagina - 1) * limit`.
 
 A extração termina quando uma página retorna menos registros do que o limite solicitado.
 
@@ -58,50 +53,79 @@ O município de residência é preservado separadamente, quando informado pela f
 
 A ingestão de dengue utiliza os arquivos anuais de microdados do SINAN disponibilizados pelo OpenDataSUS, em formato Parquet.
 
-Os arquivos contêm notificações de todo o território nacional. Antes do processamento, o script `apps/api/scripts/ler-sinan.py`:
+Os arquivos contêm notificações de todo o território nacional. O processo de ingestão é automatizado pelo script `apps/api/src/etl/demas/sinan-runner.ts`, que coordena três etapas:
+
+1. Obtenção dos arquivos anuais de Parquet.
+2. Leitura, filtragem municipal e geração de um JSON intermediário.
+3. Processamento do JSON pelo pipeline compartilhado de normalização, validação e exportação.
+
+#### Download dos arquivos
+
+O script `apps/api/scripts/baixar-sinan.py` obtém os arquivos anuais disponibilizados pelo OpenDataSUS e os armazena em `data/raw/sinan/`.
+
+Os arquivos são nomeados conforme o padrão `DENGBRYY.parquet`, em que `YY` representa os dois últimos dígitos do ano.
+
+Por exemplo:
+
+- `DENGBR25.parquet`: dados de 2025.
+- `DENGBR26.parquet`: dados de 2026.
+
+Os arquivos ZIP são utilizados temporariamente durante a extração e removidos ao final do processo. O Parquet extraído é validado antes de substituir o arquivo local.
+
+Por padrão, os anos solicitados são baixados novamente, permitindo obter atualizações disponibilizadas pela fonte. A opção `--usar-cache` permite reutilizar arquivos Parquet locais que já passaram pela verificação de integridade.
+
+#### Leitura e filtragem
+
+O script `apps/api/scripts/ler-sinan.py` processa os arquivos Parquet, um de cada vez:
 
 1. Lê o arquivo Parquet.
 2. Converte os nomes das colunas para minúsculas.
 3. Filtra os registros pelo município de notificação `355030`.
 4. Normaliza as colunas de data para o formato `YYYY-MM-DD`.
-5. Exporta os registros filtrados em JSON.
+5. Escreve os registros filtrados em JSON.
+
+Quando são informados vários arquivos, seus registros são combinados em um único array JSON, sem carregar todos os Parquets simultaneamente na memória.
 
 O JSON intermediário é então processado pelo mesmo pipeline de normalização, validação e exportação utilizado para os dados do DEMAS.
 
-O arquivo anual utilizado atualmente é `DENGBR26.parquet`, correspondente aos dados de 2026.
+O município utilizado no filtro corresponde ao município de notificação (`ID_MUNIC`), e não ao município de residência (`ID_MN_RESI`).
 
-O processamento depende de Python, pandas e pyarrow.
+#### Dependências
 
-Exemplo de preparação do arquivo intermediário:
+A etapa de download e leitura utiliza Python, pandas e pyarrow.
 
-```bash
-python apps/api/scripts/ler-sinan.py \
-	data/raw/sinan/dengue-2026/DENGBR26.parquet \
-	> data/processed/sinan/dengue-2026-bruto.json
-```
-
-O município utilizado no filtro corresponde ao município de notificação (`ID_MUNICIP`), e não ao município de residência (`ID_MN_RESI`).
+O projeto espera encontrar essas dependências no ambiente virtual `.venv-sinan/`, na raiz do repositório. Também é possível indicar outro interpretador por meio da variável de ambiente `PYTHON`.
 
 ## 3. Arquivos exportados
 
 Os arquivos gerados ficam em:
 
+```text
 data/
+├── raw/
+│   └── sinan/
+│       ├── DENGBR25.parquet
+│       └── DENGBR26.parquet
 └── processed/
-	├── demas/
-	│   ├── chikungunya.json
-	│   └── zika.json
-	└── sinan/
-		├── dengue-2026-bruto.json
-		└── dengue.json
+    ├── demas/
+    │   ├── chikungunya.json
+    │   └── zika.json
+    └── sinan/
+        ├── dengue-2025-2026-bruto.json
+        └── dengue.json
+```
 
-Cada arquivo contém três propriedades principais:
+A quantidade de arquivos Parquet e o nome do JSON intermediário dependem dos anos solicitados. O exemplo acima representa uma execução para o intervalo de 2025 a 2026.
+
+Cada arquivo final contém três propriedades principais:
 
 | Propriedade | Descrição |
 |---|---|
 | `metadados` | Informações sobre a origem e o escopo da exportação |
 | `notificacoes` | Lista de notificações normalizadas |
 | `qualidade` | Relatório consolidado de qualidade dos registros processados |
+
+O JSON intermediário do SINAN contém os registros brutos filtrados e não segue esse formato final.
 
 ### 3.1. Metadados
 
@@ -120,7 +144,7 @@ Exemplo:
 |---|---|---|
 | `doenca` | string | Doença correspondente à exportação |
 | `municipioNotificacao` | string | Código do município de notificação |
-| `fonte` | string | Fonte dos dados (`DEMAS`) |
+| `fonte` | string | Fonte dos dados (`DEMAS` ou `SINAN`) |
 | `dataReferencia` | string | Data de referência da execução, no formato `YYYY-MM-DD` |
 
 A data de referência é calculada considerando o fuso horário de São Paulo.
@@ -370,41 +394,55 @@ Casos por semana e unidade:
 
 ## 6. Execução e testes
 
-A exportação é realizada pelo script:
+A ingestão completa é coordenada pelo script:
 
 ```text
-apps/api/src/etl/demas/export-runner.ts
+apps/api/src/etl/demas/sinan-runner.ts
 ```
 
-### 6.1. Preparação dos dados do SINAN
+O script npm correspondente é `etl:arboviroses`, definido no pacote `@sentinela/api`.
 
-Para gerar o arquivo intermediário de dengue, é necessário ter Python, pandas e pyarrow instalados.
+### 6.1. Preparação do ambiente
 
-A partir da raiz do repositório:
+É necessário ter Node.js 24 ou superior e Python com as dependências `pandas` e `pyarrow`.
+
+Na raiz do repositório, prepare o ambiente Python:
 
 ```bash
-python apps/api/scripts/ler-sinan.py \
-	data/raw/sinan/dengue-2026/DENGBR26.parquet \
-	> data/processed/sinan/dengue-2026-bruto.json
+python3 -m venv .venv-sinan
+.venv-sinan/bin/pip install pandas pyarrow
 ```
 
-O arquivo Parquet deve estar disponível no caminho indicado.
+O ambiente virtual é utilizado automaticamente pelo runner. Para utilizar outro interpretador Python, defina a variável de ambiente `PYTHON`.
 
-### 6.2. Exportação
+### 6.2. Ingestão completa
 
-Depois de gerar o arquivo intermediário do SINAN, execute:
+A partir da raiz do repositório, execute:
 
 ```bash
-node apps/api/src/etl/demas/export-runner.ts
+npm run etl:arboviroses -w @sentinela/api -- --anos 2026
 ```
 
-O script:
+O argumento `--anos` aceita um ano isolado ou um intervalo inclusivo:
 
-1. Consulta a API DEMAS para chikungunya e Zika.
-2. Lê os registros intermediários de dengue do SINAN.
-3. Processa as três doenças utilizando o pipeline compartilhado.
-4. Gera os respectivos relatórios de qualidade.
-5. Salva os arquivos finais em `data/processed/demas/` e `data/processed/sinan/`.
+```bash
+npm run etl:arboviroses -w @sentinela/api -- --anos 2025-2026
+```
+
+O processo executa as seguintes etapas:
+
+1. Baixa os Parquets dos anos solicitados para `data/raw/sinan/`.
+2. Lê os arquivos, filtra as notificações pelo município de notificação `355030` e gera o JSON intermediário em `data/processed/sinan/`.
+3. Executa a exportação de chikungunya e Zika pelo DEMAS e processa a dengue pelo SINAN.
+4. Salva os arquivos finais e seus relatórios de qualidade.
+
+Por padrão, os arquivos anuais do SINAN são baixados novamente. Para reutilizar arquivos Parquet locais que já passaram pela verificação de integridade, acrescente `--usar-cache`:
+
+```bash
+npm run etl:arboviroses -w @sentinela/api -- --anos 2025-2026 --usar-cache
+```
+
+O uso do cache não impede a atualização dos dados do DEMAS: as consultas à API continuam sendo realizadas normalmente.
 
 A execução utiliza a data local de São Paulo como data de referência.
 
@@ -427,9 +465,10 @@ npm run typecheck -w @sentinela/api
 - A ingestão e exportação de chikungunya estão implementadas utilizando a API DEMAS.
 - A ingestão e exportação de Zika estão implementadas utilizando a API DEMAS.
 - A ingestão e exportação de dengue estão implementadas utilizando os arquivos anuais do SINAN.
+- A obtenção dos Parquets do SINAN, a leitura de múltiplos anos e a geração do JSON intermediário são automatizadas pelo runner.
 - As três doenças utilizam o mesmo modelo de notificações normalizadas e relatório de qualidade.
 - As agregações por semana epidemiológica e por CNES estão implementadas, mas ainda não são incluídas nos arquivos exportados.
 - A integração com o banco de dados não faz parte desta etapa do ETL.
-- A ingestão de dengue depende da disponibilidade do arquivo anual do SINAN e da geração prévia do JSON intermediário.
+- A ingestão de dengue depende da disponibilidade dos arquivos anuais do SINAN e das dependências Python necessárias para processá-los.
 
 A estrutura descrita neste documento representa o contrato atual dos arquivos exportados e pode ser utilizada como referência para a integração com as demais partes do sistema.
