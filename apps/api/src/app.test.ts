@@ -59,6 +59,10 @@ describe('GET /api/epidemic-curve', () => {
       ],
       availableYears: [2026],
       ageGroups: [],
+      hospitalizationByAge: {
+        ageGroups: [],
+        overallProportion: null,
+      },
     };
     const res = await request(createApp(undefined, async () => curve)).get('/api/epidemic-curve');
 

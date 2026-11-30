@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildAgeDistribution, buildEpidemicCurve } from './epidemicCurve.ts';
+import {
+  buildAgeDistribution,
+  buildEpidemicCurve,
+  buildHospitalizationByAge,
+} from './epidemicCurve.ts';
 
 describe('buildEpidemicCurve', () => {
   it('pivots diseases and fills missing epidemiological weeks with zero', () => {
@@ -92,7 +96,6 @@ describe('buildAgeDistribution', () => {
       zika: null,
     });
   });
-
   it('rejects invalid ages and counts', () => {
     expect(() => buildAgeDistribution([{ disease: 'dengue', ageYears: 121, total: 1 }])).toThrow(
       RangeError,
@@ -100,5 +103,54 @@ describe('buildAgeDistribution', () => {
     expect(() => buildAgeDistribution([{ disease: 'dengue', ageYears: 20, total: -1 }])).toThrow(
       RangeError,
     );
+  });
+});
+
+describe('buildHospitalizationByAge', () => {
+  it('calculates the overall and age-band proportions from known hospitalization status', () => {
+    const result = buildHospitalizationByAge([
+      { ageYears: 8, wasHospitalized: true, total: 5 },
+      { ageYears: 8, wasHospitalized: false, total: 5 },
+      { ageYears: 20, wasHospitalized: true, total: 5 },
+      { ageYears: 20, wasHospitalized: false, total: 15 },
+      { ageYears: 40, wasHospitalized: false, total: 10 },
+      { ageYears: 70, wasHospitalized: true, total: 10 },
+      { ageYears: 70, wasHospitalized: false, total: 10 },
+    ]);
+
+    expect(result.ageGroups).toEqual([
+      { ageGroup: '0-14', proportion: 0.5 },
+      { ageGroup: '15-29', proportion: 0.25 },
+      { ageGroup: '30-59', proportion: 0 },
+      { ageGroup: '60+', proportion: 0.5 },
+    ]);
+    expect(result.overallProportion).toBeCloseTo(1 / 3);
+  });
+
+  it('suppresses age-band proportions when a count or complementary count is below five', () => {
+    const result = buildHospitalizationByAge([
+      { ageYears: 8, wasHospitalized: true, total: 3 },
+      { ageYears: 8, wasHospitalized: false, total: 97 },
+      { ageYears: 20, wasHospitalized: true, total: 8 },
+      { ageYears: 20, wasHospitalized: false, total: 92 },
+      { ageYears: 40, wasHospitalized: true, total: 96 },
+      { ageYears: 40, wasHospitalized: false, total: 4 },
+      { ageYears: 70, wasHospitalized: false, total: 10 },
+    ]);
+
+    expect(result.ageGroups.map(({ proportion }) => proportion)).toEqual([null, null, null, 0]);
+    expect(result.overallProportion).toBeNull();
+  });
+
+  it('returns suppressed proportions when there are no known hospitalization records', () => {
+    expect(buildHospitalizationByAge([])).toEqual({
+      ageGroups: [
+        { ageGroup: '0-14', proportion: null },
+        { ageGroup: '15-29', proportion: null },
+        { ageGroup: '30-59', proportion: null },
+        { ageGroup: '60+', proportion: null },
+      ],
+      overallProportion: null,
+    });
   });
 });
