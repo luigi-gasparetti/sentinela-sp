@@ -227,7 +227,10 @@ function facilityFromHospital(record: JsonRecord): NewHealthFacility {
   };
 }
 
-function capacityFromHospital(record: JsonRecord, facilityId: number): NewHospitalCapacitySnapshot {
+export function capacityFromHospital(
+  record: JsonRecord,
+  facilityId: number,
+): NewHospitalCapacitySnapshot {
   return {
     facilityId,
     generalBedsTotal: parseInteger(record.quantidade_total_de_leitos_do_hosptial),
@@ -372,7 +375,7 @@ async function main(): Promise<void> {
         ...zikaRecords.map((record) => notificationFromRecord('zika', record, facilityIdByCnes)),
       ];
 
-      const capacitySnapshots = hospitals.map((record, index) => {
+      const capacitySnapshots = hospitalRecords.map((record, index) => {
         const facility = insertedHospitals[index];
         if (!facility) {
           throw new Error('Could not link a hospital bed snapshot to its facility.');

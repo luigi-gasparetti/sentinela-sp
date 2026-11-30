@@ -103,6 +103,30 @@ recarregar as tabelas de unidades, capacidade e notificações, execute
 `npm run db:seed -w @sentinela/api -- --reset`. Use essa opção apenas no banco
 local de desenvolvimento.
 
+Para popular o banco com as exportações do ETL, gere os arquivos processados e
+execute o importador:
+
+```bash
+npm run etl:arboviroses -w @sentinela/api -- --anos 2025-2026
+npm run db:seed -w @sentinela/api -- --reset
+npm run etl:facilities -w @sentinela/api
+```
+
+O importador lê as notificações de `data/processed/` e, por padrão, os arquivos
+de hospitais e UBS de `data/`. Se esses arquivos de estabelecimentos estiverem
+em outra pasta, configure também `SEED_DATA_DIR` e `ETL_DATA_DIR` no `.env`.
+Por exemplo, para usar os arquivos de exemplo em `data/bounded-seed/`:
+
+```dotenv
+SEED_DATA_DIR=../../data/bounded-seed
+ETL_DATA_DIR=../../data/processed
+```
+
+Esses caminhos relativos são resolvidos a partir de `apps/api`.
+Como os exemplos de hospitais não incluem coordenadas, execute o ETL de
+estabelecimentos depois do seed para atualizar UBS e hospitais e habilitar seus
+marcadores no mapa.
+
 Outros comandos úteis: `make db-status` mostra o estado dos serviços e
 `make db-down` para o PostgreSQL sem remover o volume de dados. Sem GNU Make,
 os comandos `npm run` acima continuam disponíveis.

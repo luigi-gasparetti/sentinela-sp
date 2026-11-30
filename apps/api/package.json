@@ -14,7 +14,7 @@
     "etl:facilities": "node --env-file-if-exists=../../.env src/etl/facilities/run.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "etl:arboviroses": "node src/etl/demas/sinan-runner.ts"
+    "etl:arboviroses": "node --env-file-if-exists=../../.env src/etl/demas/sinan-runner.ts"
   },
   "dependencies": {
     "@sentinela/shared": "*",
