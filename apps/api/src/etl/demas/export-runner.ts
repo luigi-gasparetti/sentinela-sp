@@ -1,3 +1,4 @@
+
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,8 +12,6 @@ const PASTA_PROJETO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..
 
 const PASTA_DEMAS = resolve(PASTA_PROJETO, 'data/processed/demas');
 const PASTA_SINAN = resolve(PASTA_PROJETO, 'data/processed/sinan');
-
-const ARQUIVO_SINAN = resolve(PASTA_SINAN, 'dengue-2026-bruto.json');
 
 const dataReferencia = new Date().toLocaleDateString('sv-SE', {
   timeZone: 'America/Sao_Paulo',
@@ -33,6 +32,12 @@ async function salvarExportacao(
 }
 
 async function main(): Promise<void> {
+  const caminhoArquivoSinan = process.argv[2];
+
+  if (!caminhoArquivoSinan) {
+    throw new Error('Uso: export-runner.ts <arquivo-sinan.json>');
+  }
+
   await mkdir(PASTA_DEMAS, { recursive: true });
   await mkdir(PASTA_SINAN, { recursive: true });
 
@@ -51,7 +56,7 @@ async function main(): Promise<void> {
   const exportacaoDengue = await exportarRegistros(
     'dengue',
     'SINAN',
-    lerRegistrosSinan(ARQUIVO_SINAN),
+    lerRegistrosSinan(resolve(caminhoArquivoSinan)),
     dataReferencia,
   );
 
