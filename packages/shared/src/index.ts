@@ -67,6 +67,11 @@ export interface EpidemicHospitalizationByAge {
   overallProportion: number | null;
 }
 
+export interface HospitalBedCapacityResponse {
+  generalBeds: number | null;
+  complementaryBeds: number | null;
+}
+
 export interface EpidemicCurveResponse {
   weeks: EpidemicCurveWeek[];
   availableYears: number[];

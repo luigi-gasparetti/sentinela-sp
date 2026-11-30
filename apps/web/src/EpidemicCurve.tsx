@@ -6,6 +6,7 @@ import {
   type EpidemicCurveWeek,
 } from '@sentinela/shared';
 import { HospitalizationByAge } from './HospitalizationByAge.tsx';
+import { RegisteredBedCapacity } from './RegisteredBedCapacity.tsx';
 
 type DiseaseFilter = 'all' | Doenca;
 type CurveStatus = 'loading' | 'ready' | 'error';
@@ -217,13 +218,8 @@ export function EpidemicCurve() {
     0,
     ...ageRows.flatMap(({ count }) => (count === null ? [] : [count])),
   );
-  const hasHospitalizationPanel =
-    status === 'ready' && response !== null && currentYear !== null && latestEpiWeek !== null;
-
   return (
-    <div
-      className={`epidemic-panels${hasHospitalizationPanel ? ' epidemic-panels--with-hospitalization' : ''}`}
-    >
+    <div className="epidemic-panels epidemic-panels--with-aside">
       <section className="epidemic-card" aria-label="Panorama semanal de arboviroses">
         {status === 'loading' ? (
           <div className="epidemic-message" role="status">
@@ -456,13 +452,16 @@ export function EpidemicCurve() {
           </>
         )}
       </section>
-      {hasHospitalizationPanel && response && currentYear !== null && latestEpiWeek !== null && (
-        <HospitalizationByAge
-          data={response.hospitalizationByAge}
-          epiYear={currentYear}
-          throughWeek={latestEpiWeek}
-        />
-      )}
+      <aside className="epidemic-panels__aside" aria-label="Gravidade e retaguarda">
+        {status === 'ready' && response && currentYear !== null && latestEpiWeek !== null && (
+          <HospitalizationByAge
+            data={response.hospitalizationByAge}
+            epiYear={currentYear}
+            throughWeek={latestEpiWeek}
+          />
+        )}
+        <RegisteredBedCapacity />
+      </aside>
     </div>
   );
 }

@@ -1,13 +1,18 @@
 import { createApp } from './app.ts';
-import { and, count, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { arbovirusNotifications, healthFacilities } from './db/schema.ts';
+import {
+  arbovirusNotifications,
+  healthFacilities,
+  hospitalCapacitySnapshots,
+} from './db/schema.ts';
 import {
   buildAgeDistribution,
   buildEpidemicCurve,
   buildHospitalizationByAge,
 } from './epidemiology/epidemicCurve.ts';
+import { buildRegisteredBedCapacity } from './facilities/bedCapacity.ts';
 import { DOENCAS } from '@sentinela/shared';
 
 const port = Number(process.env.PORT ?? 3000);
@@ -149,6 +154,27 @@ createApp(
         ),
       ),
     };
+  },
+  async () => {
+    const rows = await db
+      .select({
+        facilityId: healthFacilities.id,
+        observedAt: hospitalCapacitySnapshots.observedAt,
+        generalBedsTotal: hospitalCapacitySnapshots.generalBedsTotal,
+        intensiveCareBedsTotal: hospitalCapacitySnapshots.intensiveCareBedsTotal,
+      })
+      .from(hospitalCapacitySnapshots)
+      .innerJoin(healthFacilities, eq(healthFacilities.id, hospitalCapacitySnapshots.facilityId))
+      .where(
+        and(
+          eq(healthFacilities.type, 'hospital'),
+          eq(healthFacilities.stateCode, 'SP'),
+          eq(healthFacilities.municipalityCode, '355030'),
+        ),
+      )
+      .orderBy(desc(hospitalCapacitySnapshots.observedAt));
+
+    return buildRegisteredBedCapacity(rows);
   },
 ).listen(port, () => {
   console.log(`API em http://localhost:${port}`);

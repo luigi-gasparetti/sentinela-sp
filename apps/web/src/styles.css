@@ -188,8 +188,15 @@ a {
   gap: 16px;
 }
 
-.epidemic-panels--with-hospitalization {
+.epidemic-panels--with-aside {
   grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.9fr);
+}
+
+.epidemic-panels__aside {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .epidemic-card {
@@ -350,6 +357,120 @@ a {
   color: #849087;
   font-size: 10px;
   line-height: 1.45;
+}
+
+.bed-capacity-card {
+  min-width: 0;
+  padding: 22px 20px 16px;
+  border: 1px solid #dfe9e1;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.bed-capacity-card__header h2 {
+  margin: 0;
+  color: #1d2b22;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.2px;
+}
+
+.bed-capacity-card__header p {
+  margin: 6px 0 0;
+  color: #748078;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.bed-capacity-card__stats {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+}
+
+.bed-capacity-stat {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid #e8eee9;
+}
+
+.bed-capacity-stat__mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 3px solid #dce8e0;
+  border-radius: 50%;
+  color: #347d50;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.bed-capacity-stat:last-child .bed-capacity-stat__mark {
+  border-color: #b7d5c1;
+}
+
+.bed-capacity-stat__label {
+  color: #4a594f;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.bed-capacity-stat__value {
+  color: #1d2b22;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  text-align: right;
+}
+
+.bed-capacity-card__note {
+  margin: 10px 0 0;
+  color: #849087;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.bed-capacity-card__message {
+  display: flex;
+  min-height: 110px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #68766d;
+  font-size: 12px;
+  text-align: center;
+}
+
+.bed-capacity-card__message--error {
+  color: #9c3e36;
+}
+
+.bed-capacity-card__message p {
+  margin: 0;
+}
+
+.bed-capacity-card__message button {
+  padding: 8px 12px;
+  border: 1px solid #d7e3da;
+  border-radius: 9px;
+  background: #f7faf8;
+  color: #305c3f;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bed-capacity-card__message button:focus-visible {
+  outline: 3px solid rgb(47 143 91 / 35%);
+  outline-offset: 2px;
 }
 
 .epidemic-card__header h2 {
@@ -1112,7 +1233,7 @@ h1,
 }
 
 @media (max-width: 1100px) {
-  .epidemic-panels--with-hospitalization {
+  .epidemic-panels--with-aside {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1176,11 +1297,19 @@ h1,
     padding: 18px 14px 14px;
   }
 
+  .bed-capacity-card {
+    padding: 18px 14px 14px;
+  }
+
   .epidemic-card__header h2 {
     font-size: 15px;
   }
 
   .hospitalization-card__header h2 {
+    font-size: 15px;
+  }
+
+  .bed-capacity-card__header h2 {
     font-size: 15px;
   }
 

@@ -4,14 +4,17 @@ import type {
   FacilityCatalogItem,
   FacilityCatalogResponse,
   HealthResponse,
+  HospitalBedCapacityResponse,
 } from '@sentinela/shared';
 
 export type FacilityCatalogLoader = () => Promise<FacilityCatalogItem[]>;
 export type EpidemicCurveLoader = () => Promise<EpidemicCurveResponse>;
+export type HospitalBedCapacityLoader = () => Promise<HospitalBedCapacityResponse>;
 
 export function createApp(
   loadFacilities?: FacilityCatalogLoader,
   loadEpidemicCurve?: EpidemicCurveLoader,
+  loadHospitalBedCapacity?: HospitalBedCapacityLoader,
 ) {
   const app = express();
 
@@ -46,6 +49,20 @@ export function createApp(
     } catch (error) {
       console.error('Falha ao carregar a curva epidêmica:', error);
       res.status(500).json({ error: 'Não foi possível carregar a curva epidêmica.' });
+    }
+  });
+
+  app.get('/api/hospital-bed-capacity', async (_req, res) => {
+    if (!loadHospitalBedCapacity) {
+      res.status(503).json({ error: 'A capacidade de leitos está indisponível.' });
+      return;
+    }
+
+    try {
+      res.json(await loadHospitalBedCapacity());
+    } catch (error) {
+      console.error('Falha ao carregar a capacidade de leitos cadastrados:', error);
+      res.status(500).json({ error: 'Não foi possível carregar a capacidade de leitos.' });
     }
   });
 
