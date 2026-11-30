@@ -8,6 +8,7 @@ import {
   loadPreferences,
   savePreferences,
 } from './accessibility.ts';
+import { InstallButton } from './InstallButton.tsx';
 
 export function AccessibilityToolbar() {
   const [preferences, setPreferences] = useState(loadPreferences);
@@ -65,6 +66,7 @@ export function AccessibilityToolbar() {
           Normal
         </button>
       </span>
+      <InstallButton />
     </div>
   );
 }
