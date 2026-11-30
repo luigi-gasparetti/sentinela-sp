@@ -27,7 +27,21 @@ function hospitalRow(overrides: Record<string, unknown> = {}) {
     quantidade_total_de_leitos_sus_do_hosptial: 80.0,
     quantidade_de_leitos_de_uti_do_hosptial: 10.0,
     quantidade_de_leitos_de_uti_sus_do_hosptial: 8.0,
+    codigo_do_tipo_da_unidade: '05',
     codigo_ibge_do_municipio: '355030',
+    ...overrides,
+  };
+}
+
+function cnesLocation(overrides: Record<string, unknown> = {}) {
+  return {
+    codigo_tipo_unidade: 5,
+    nome_fantasia: 'HOSPITAL MUNICIPAL TESTE',
+    endereco_estabelecimento: 'RUA TESTE',
+    numero_estabelecimento: '100',
+    codigo_cep_estabelecimento: '01001000',
+    latitude_estabelecimento_decimo_grau: -23.55,
+    longitude_estabelecimento_decimo_grau: -46.63,
     ...overrides,
   };
 }
@@ -80,6 +94,104 @@ describe('facilityFromUbs', () => {
 });
 
 describe('selectCurrentHospitals', () => {
+  it('associa coordenadas CNES por tipo e endereço, mesmo com diferenças de acentuação', () => {
+    const [hospital] = selectCurrentHospitals(
+      [hospitalRow({ nome_do_hospital: 'HOSPITAL SÃO TESTE' })],
+      [
+        cnesLocation({
+          nome_fantasia: 'Hospital Sao Teste',
+          endereco_estabelecimento: 'Rua Teste',
+        }),
+      ],
+    );
+
+    expect(hospital?.facility).toMatchObject({
+      latitude: '-23.550000',
+      longitude: '-46.630000',
+    });
+  });
+
+  it('uses the exact address when the CNES display name differs', () => {
+    const [hospital] = selectCurrentHospitals(
+      [hospitalRow()],
+      [
+        cnesLocation({ nome_fantasia: 'Nome empresarial diferente' }),
+        cnesLocation({
+          endereco_estabelecimento: 'OUTRA RUA',
+          numero_estabelecimento: '200',
+          codigo_cep_estabelecimento: '01001000',
+          latitude_estabelecimento_decimo_grau: -23.56,
+          longitude_estabelecimento_decimo_grau: -46.64,
+        }),
+      ],
+    );
+
+    expect(hospital?.facility).toMatchObject({
+      latitude: '-23.550000',
+      longitude: '-46.630000',
+    });
+  });
+
+  it('matches street addresses with common Brazilian abbreviations', () => {
+    const [hospital] = selectCurrentHospitals(
+      [
+        hospitalRow({
+          nome_do_hospital: 'HOSPITAL MUNICIPAL OUTRO',
+          enderco_do_hospital: 'AV DEP EMILIO CARLOS',
+        }),
+      ],
+      [
+        cnesLocation({
+          nome_fantasia: 'Nome empresarial diferente',
+          endereco_estabelecimento: 'Avenida Deputado Emilio Carlos',
+        }),
+      ],
+    );
+
+    expect(hospital?.facility).toMatchObject({
+      latitude: '-23.550000',
+      longitude: '-46.630000',
+    });
+  });
+
+  it('allows an exact CNES address when the source type classification differs', () => {
+    const [hospital] = selectCurrentHospitals(
+      [hospitalRow()],
+      [cnesLocation({ codigo_tipo_unidade: 7 })],
+    );
+
+    expect(hospital?.facility).toMatchObject({
+      latitude: '-23.550000',
+      longitude: '-46.630000',
+    });
+  });
+
+  it('does not attach ambiguous or out-of-city CNES coordinates', () => {
+    const ambiguous = selectCurrentHospitals(
+      [hospitalRow()],
+      [
+        cnesLocation({
+          endereco_estabelecimento: 'RUA DIFERENTE',
+          numero_estabelecimento: '200',
+          codigo_cep_estabelecimento: '01001000',
+        }),
+        cnesLocation({
+          endereco_estabelecimento: 'TERCEIRA RUA',
+          numero_estabelecimento: '300',
+          codigo_cep_estabelecimento: '01001000',
+          latitude_estabelecimento_decimo_grau: -23.56,
+        }),
+      ],
+    );
+    const outsideCity = selectCurrentHospitals(
+      [hospitalRow()],
+      [cnesLocation({ latitude_estabelecimento_decimo_grau: -22.5 })],
+    );
+
+    expect(ambiguous[0]?.facility.latitude).toBeNull();
+    expect(outsideCity[0]?.facility.latitude).toBeNull();
+  });
+
   it('usa a última linha recente de cada hospital', () => {
     const rows = [
       hospitalRow({ codigo_ibge_do_municipio: null, quantidade_total_de_leitos_do_hosptial: 50 }),

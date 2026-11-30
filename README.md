@@ -37,6 +37,7 @@ O Sentinela SP reúne essas informações em uma fonte única, em linguagem aces
 | `/arboviroses/chikungunya`, `/arboviroses/zikavirus` | Notificações (SINAN) |
 | `/assistencia-a-saude/unidade-basicas-de-saude` | UBS |
 | `/assistencia-a-saude/hospitais-e-leitos` | Hospitais e leitos cadastrados (sem ocupação) |
+| `/cnes/estabelecimentos` | Coordenadas oficiais CNES associadas aos hospitais por endereço |
 
 O cliente HTTP reutilizável do ETL aplica timeout de 60 s e até 3 novas tentativas para falhas de rede, timeout, HTTP 429 e erros 5xx, com espera exponencial limitada a 8 s. A paginação limita páginas a 100 registros e salva checkpoints em `data/checkpoints/demas`; eles são removidos após a carga no banco concluir.
 
