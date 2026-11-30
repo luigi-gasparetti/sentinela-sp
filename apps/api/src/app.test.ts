@@ -51,11 +51,14 @@ describe('GET /api/epidemic-curve', () => {
         {
           epiYear: 2026,
           epiWeek: 18,
+          all: 20,
           dengue: 20,
           chikungunya: 0,
           zika: null,
         },
       ],
+      availableYears: [2026],
+      ageGroups: [],
     };
     const res = await request(createApp(undefined, async () => curve)).get('/api/epidemic-curve');
 

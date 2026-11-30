@@ -204,6 +204,48 @@ a {
   font-size: 12px;
 }
 
+.epidemic-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.disease-filter {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.disease-filter__button {
+  min-height: 31px;
+  padding: 0 11px;
+  border: 1px solid #d5ded7;
+  border-radius: 999px;
+  background: #f7faf8;
+  color: #435148;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.disease-filter__button:hover {
+  border-color: #9dc9ac;
+}
+
+.disease-filter__button--active {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.disease-filter__button:focus-visible {
+  outline: 3px solid #73b98a;
+  outline-offset: 2px;
+}
+
 .epidemic-chart-scroll {
   width: 100%;
   overflow-x: auto;
@@ -236,12 +278,22 @@ a {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 2.5;
+  stroke-width: 3;
+}
+
+.epidemic-chart__line--previous {
+  stroke-width: 2;
+  opacity: 0.85;
 }
 
 .epidemic-chart__point {
   stroke: #fff;
-  stroke-width: 1.5;
+  stroke-width: 1.7;
+}
+
+.epidemic-chart__point--previous {
+  opacity: 0.55;
+  stroke-width: 1.6;
 }
 
 .epidemic-legend {
@@ -255,16 +307,102 @@ a {
 .epidemic-legend span {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   color: #45534a;
   font-size: 12px;
   font-weight: 650;
 }
 
-.epidemic-legend i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+.epidemic-legend__sample {
+  width: 42px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+.epidemic-card__comparison-note {
+  margin: 5px 0 0;
+  color: #748078;
+  font-size: 11px;
+  text-align: center;
+}
+
+.age-distribution {
+  margin-top: 18px;
+  padding-top: 17px;
+  border-top: 1px solid #e8eee9;
+}
+
+.age-distribution__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.age-distribution__header h3 {
+  margin: 0;
+  color: #26372c;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.age-distribution__header p {
+  margin: 4px 0 0;
+  color: #748078;
+  font-size: 11px;
+}
+
+.age-distribution__unit {
+  color: #849087;
+  font-size: 10px;
+}
+
+.age-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.age-bar {
+  display: grid;
+  grid-template-columns: minmax(100px, 145px) minmax(70px, 1fr) minmax(66px, 90px);
+  align-items: center;
+  gap: 12px;
+}
+
+.age-bar__label {
+  color: #4a594f;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.age-bar__track {
+  height: 11px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #edf2ee;
+}
+
+.age-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6bb883, #2f8f5b);
+}
+
+.age-bar__value {
+  color: #34443a;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+
+.age-bar__value--suppressed {
+  color: #89948c;
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .epidemic-card__note {
@@ -870,8 +1008,30 @@ h1,
     font-size: 15px;
   }
 
+  .epidemic-card__header {
+    flex-direction: column;
+  }
+
+  .disease-filter {
+    justify-content: flex-start;
+  }
+
   .epidemic-card__header p {
     line-height: 1.45;
+  }
+
+  .age-bar {
+    grid-template-columns: minmax(80px, 105px) minmax(45px, 1fr) minmax(58px, 75px);
+    gap: 8px;
+  }
+
+  .age-bar__label,
+  .age-bar__value {
+    font-size: 10px;
+  }
+
+  .age-distribution__unit {
+    display: none;
   }
 
   .catalog-panel {

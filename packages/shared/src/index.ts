@@ -34,6 +34,24 @@ export interface FacilityCatalogResponse {
 export interface EpidemicCurveWeek {
   epiYear: number;
   epiWeek: number;
+  all: ContagemPublica;
+  dengue: ContagemPublica;
+  chikungunya: ContagemPublica;
+  zika: ContagemPublica;
+}
+
+export const AGE_GROUPS = [
+  { key: '0-14', label: '0–14 anos', min: 0, max: 14 },
+  { key: '15-29', label: '15–29 anos', min: 15, max: 29 },
+  { key: '30-59', label: '30–59 anos', min: 30, max: 59 },
+  { key: '60+', label: '60 anos ou mais', min: 60, max: null },
+] as const;
+
+export type AgeGroupKey = (typeof AGE_GROUPS)[number]['key'];
+
+export interface EpidemicAgeGroup {
+  ageGroup: AgeGroupKey;
+  all: ContagemPublica;
   dengue: ContagemPublica;
   chikungunya: ContagemPublica;
   zika: ContagemPublica;
@@ -41,4 +59,6 @@ export interface EpidemicCurveWeek {
 
 export interface EpidemicCurveResponse {
   weeks: EpidemicCurveWeek[];
+  availableYears: number[];
+  ageGroups: EpidemicAgeGroup[];
 }

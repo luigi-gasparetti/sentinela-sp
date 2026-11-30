@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { EpidemicCurveResponse, EpidemicCurveWeek } from '@sentinela/shared';
+import {
+  AGE_GROUPS,
+  type Doenca,
+  type EpidemicCurveResponse,
+  type EpidemicCurveWeek,
+} from '@sentinela/shared';
 
-type DiseaseKey = 'dengue' | 'chikungunya' | 'zika';
+type DiseaseFilter = 'all' | Doenca;
 type CurveStatus = 'loading' | 'ready' | 'error';
 
-const series: { key: DiseaseKey; label: string; color: string }[] = [
+const diseaseSeries: { key: Doenca; label: string; color: string }[] = [
   { key: 'dengue', label: 'Dengue', color: '#b94235' },
   { key: 'chikungunya', label: 'Chikungunya', color: '#9a6a00' },
   { key: 'zika', label: 'Zika', color: '#426fbe' },
@@ -19,37 +24,82 @@ const chart = {
   bottom: 48,
 };
 
-function weekLabel(week: EpidemicCurveWeek): string {
-  return `${String(week.epiWeek).padStart(2, '0')}/${String(week.epiYear).slice(-2)}`;
+interface CurvePoint {
+  epiWeek: number;
+  count: number | null;
 }
 
+interface CurveLine {
+  key: string;
+  label: string;
+  color: string;
+  year: number;
+  points: CurvePoint[];
+}
+
+type DiseaseCounts = Pick<EpidemicCurveWeek, 'all' | Doenca>;
+
 function linePath(
-  weeks: EpidemicCurveWeek[],
-  disease: DiseaseKey,
+  points: CurvePoint[],
   xFor: (index: number) => number,
   yFor: (count: number) => number,
 ): string {
-  let drawing = false;
-  const commands: string[] = [];
+  const visiblePoints = points.flatMap(({ count }, index) =>
+    count === null ? [] : [{ x: xFor(index), y: yFor(count) }],
+  );
+  const firstPoint = visiblePoints[0];
+  if (!firstPoint) return '';
 
-  weeks.forEach((week, index) => {
-    const count = week[disease];
-    if (count === null) {
-      drawing = false;
-      return;
+  const slopes = visiblePoints.slice(1).map((point, index) => {
+    const previous = visiblePoints[index]!;
+    return (point.y - previous.y) / (point.x - previous.x);
+  });
+  const tangents = new Array<number>(visiblePoints.length);
+  tangents[0] = slopes[0] ?? 0;
+  tangents[tangents.length - 1] = slopes[slopes.length - 1] ?? 0;
+
+  for (let index = 1; index < visiblePoints.length - 1; index += 1) {
+    const previousSlope = slopes[index - 1]!;
+    const nextSlope = slopes[index]!;
+    if (previousSlope * nextSlope <= 0) {
+      tangents[index] = 0;
+      continue;
     }
 
-    commands.push(`${drawing ? 'L' : 'M'} ${xFor(index)} ${yFor(count)}`);
-    drawing = true;
-  });
+    const previousWidth = visiblePoints[index]!.x - visiblePoints[index - 1]!.x;
+    const nextWidth = visiblePoints[index + 1]!.x - visiblePoints[index]!.x;
+    const previousWeight = 2 * nextWidth + previousWidth;
+    const nextWeight = nextWidth + 2 * previousWidth;
+    tangents[index] =
+      (previousWeight + nextWeight) / (previousWeight / previousSlope + nextWeight / nextSlope);
+  }
+
+  const commands = [`M ${firstPoint.x} ${firstPoint.y}`];
+  for (let index = 0; index < visiblePoints.length - 1; index += 1) {
+    const start = visiblePoints[index]!;
+    const end = visiblePoints[index + 1]!;
+    const width = end.x - start.x;
+    commands.push(
+      `C ${start.x + width / 3} ${start.y + (tangents[index]! * width) / 3} ${end.x - width / 3} ${end.y - (tangents[index + 1]! * width) / 3} ${end.x} ${end.y}`,
+    );
+  }
 
   return commands.join(' ');
+}
+
+function weekLabel(week: number): string {
+  return `SE ${String(week).padStart(2, '0')}`;
+}
+
+function countFor(week: DiseaseCounts, disease: DiseaseFilter): number | null {
+  return disease === 'all' ? week.all : week[disease];
 }
 
 export function EpidemicCurve() {
   const [response, setResponse] = useState<EpidemicCurveResponse | null>(null);
   const [status, setStatus] = useState<CurveStatus>('loading');
   const [reload, setReload] = useState(0);
+  const [disease, setDisease] = useState<DiseaseFilter>('all');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,43 +123,101 @@ export function EpidemicCurve() {
     return () => controller.abort();
   }, [reload]);
 
-  const weeks = useMemo(() => (response?.weeks ?? []).slice(-52), [response]);
+  const currentYear = response?.availableYears.at(-1) ?? null;
+  const previousYear =
+    currentYear !== null && response?.availableYears.includes(currentYear - 1)
+      ? currentYear - 1
+      : null;
+  const currentWeeks = useMemo(
+    () => response?.weeks.filter((week) => week.epiYear === currentYear) ?? [],
+    [currentYear, response],
+  );
+  const currentByWeek = useMemo(
+    () => new Map(currentWeeks.map((week) => [week.epiWeek, week])),
+    [currentWeeks],
+  );
+  const previousByWeek = useMemo(
+    () =>
+      new Map(
+        (response?.weeks ?? [])
+          .filter((week) => week.epiYear === previousYear)
+          .map((week) => [week.epiWeek, week]),
+      ),
+    [previousYear, response],
+  );
+
+  const lines = useMemo<CurveLine[]>(() => {
+    if (currentYear === null || currentByWeek.size === 0) return [];
+    const selectedSeries =
+      disease === 'all' ? diseaseSeries : diseaseSeries.filter(({ key }) => key === disease);
+    const years = previousYear === null ? [currentYear] : [currentYear, previousYear];
+
+    return years.flatMap((year) => {
+      const source = year === currentYear ? currentByWeek : previousByWeek;
+      return selectedSeries.map(({ key, label, color }) => ({
+        key: `${key}-${year}`,
+        label,
+        color,
+        year,
+        points: currentWeeks.map(({ epiWeek }) => {
+          const week = source.get(epiWeek);
+          return { epiWeek, count: week ? countFor(week, key) : null };
+        }),
+      }));
+    });
+  }, [currentByWeek, currentWeeks, currentYear, disease, previousByWeek, previousYear]);
+  const drawLines = [...lines].sort((left, right) => left.year - right.year);
+
   const plot = useMemo(() => {
     const innerWidth = chart.width - chart.left - chart.right;
     const innerHeight = chart.height - chart.top - chart.bottom;
     const highestCount = Math.max(
       0,
-      ...weeks.flatMap((week) =>
-        series.flatMap(({ key }) => {
-          const count = week[key];
-          return count === null ? [] : [count];
-        }),
+      ...lines.flatMap((line) =>
+        line.points.flatMap(({ count }) => (count === null ? [] : [count])),
       ),
     );
     const step = Math.max(1, Math.ceil(highestCount / 4));
     const topCount = step * 4;
     const xFor = (index: number) =>
-      chart.left + (weeks.length <= 1 ? innerWidth / 2 : (index * innerWidth) / (weeks.length - 1));
+      chart.left +
+      (currentWeeks.length <= 1
+        ? innerWidth / 2
+        : (index * innerWidth) / (currentWeeks.length - 1));
     const yFor = (count: number) => chart.top + innerHeight - (count / topCount) * innerHeight;
 
     return { step, xFor, yFor };
-  }, [weeks]);
+  }, [currentWeeks.length, lines]);
 
   const xTicks = useMemo(() => {
-    if (weeks.length === 0) return [];
+    if (currentWeeks.length === 0) return [];
+    const count = Math.min(6, currentWeeks.length);
     const indexes = new Set(
-      Array.from({ length: Math.min(6, weeks.length) }, (_, index) =>
-        Math.round((index * (weeks.length - 1)) / (Math.min(6, weeks.length) - 1 || 1)),
+      Array.from({ length: count }, (_, index) =>
+        Math.round((index * (currentWeeks.length - 1)) / (count - 1 || 1)),
       ),
     );
     return [...indexes].flatMap((index) => {
-      const week = weeks[index];
-      return week ? [{ index, week }] : [];
+      const week = currentWeeks[index];
+      return week ? [{ index, epiWeek: week.epiWeek }] : [];
     });
-  }, [weeks]);
+  }, [currentWeeks]);
+
+  const ageRows = useMemo(
+    () =>
+      AGE_GROUPS.map(({ key, label }) => {
+        const group = response?.ageGroups.find((item) => item.ageGroup === key);
+        return { key, label, count: group ? countFor(group, disease) : null };
+      }),
+    [disease, response],
+  );
+  const highestAgeCount = Math.max(
+    0,
+    ...ageRows.flatMap(({ count }) => (count === null ? [] : [count])),
+  );
 
   return (
-    <section className="epidemic-card" aria-label="Curva epidêmica semanal">
+    <section className="epidemic-card" aria-label="Panorama semanal de arboviroses">
       {status === 'loading' ? (
         <div className="epidemic-message" role="status">
           <span className="loading-spinner" aria-hidden="true" />
@@ -117,7 +225,7 @@ export function EpidemicCurve() {
         </div>
       ) : status === 'error' ? (
         <div className="epidemic-message epidemic-message--error" role="alert">
-          <p>Não foi possível carregar a curva epidêmica agora.</p>
+          <p>Não foi possível carregar o panorama epidemiológico agora.</p>
           <button
             type="button"
             onClick={() => {
@@ -128,7 +236,7 @@ export function EpidemicCurve() {
             Tentar novamente
           </button>
         </div>
-      ) : weeks.length === 0 ? (
+      ) : currentWeeks.length === 0 ? (
         <div className="epidemic-message" role="status">
           <p>Ainda não há notificações para exibir.</p>
           <span>Os dados aparecerão aqui quando a base de notificações for carregada.</span>
@@ -139,21 +247,44 @@ export function EpidemicCurve() {
             <div>
               <h2>Notificações por semana epidemiológica</h2>
               <p>
-                Residentes do município de São Paulo · últimas {weeks.length} semanas disponíveis
+                Residentes do município de São Paulo · comparação alinhada pela semana
+                epidemiológica
               </p>
             </div>
+            <div className="disease-filter" role="group" aria-label="Filtrar arbovirose">
+              {(
+                [
+                  ['all', 'Todas'],
+                  ['dengue', 'Dengue'],
+                  ['zika', 'Zika'],
+                  ['chikungunya', 'Chikungunya'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  className={`disease-filter__button${disease === value ? ' disease-filter__button--active' : ''}`}
+                  type="button"
+                  aria-pressed={disease === value}
+                  onClick={() => setDisease(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
+
           <div className="epidemic-chart-scroll">
             <svg
               className="epidemic-chart"
               viewBox={`0 0 ${chart.width} ${chart.height}`}
               role="img"
-              aria-label="Curva semanal de notificações de dengue, chikungunya e zika"
+              aria-label={`Notificações semanais de ${disease === 'all' ? 'todas as arboviroses' : disease} comparando ${currentYear}${previousYear === null ? '' : ` e ${previousYear}`}`}
             >
               <title>Curva epidêmica semanal de arboviroses em São Paulo</title>
               <desc>
-                Notificações agrupadas pela semana epidemiológica de início dos sintomas. Contagens
-                pequenas podem ser suprimidas para preservar a privacidade.
+                {previousYear === null
+                  ? `Círculos preenchidos e linhas contínuas representam ${currentYear}. A linha conecta os pontos visíveis; trechos sobre semanas suprimidas são guias visuais, não valores observados.`
+                  : `Círculos preenchidos e linhas contínuas representam ${currentYear}; círculos maiores e translúcidos com linhas tracejadas representam ${previousYear}. A linha conecta os pontos visíveis; trechos sobre semanas suprimidas são guias visuais, não valores observados. Os anos estão alinhados pela semana epidemiológica até ${weekLabel(currentWeeks.at(-1)?.epiWeek ?? 1)}.`}
               </desc>
               {[0, 1, 2, 3, 4].map((tick) => {
                 const count = plot.step * tick;
@@ -162,62 +293,158 @@ export function EpidemicCurve() {
                   <g className="epidemic-chart__grid-row" key={count}>
                     <line x1={chart.left} x2={chart.width - chart.right} y1={y} y2={y} />
                     <text x={chart.left - 10} y={y + 4} textAnchor="end">
-                      {count}
+                      {count.toLocaleString('pt-BR')}
                     </text>
                   </g>
                 );
               })}
-              {xTicks.map(({ index, week }) => (
+              {xTicks.map(({ index, epiWeek }) => (
                 <text
                   className="epidemic-chart__x-label"
-                  key={`${week.epiYear}-${week.epiWeek}`}
+                  key={epiWeek}
                   x={plot.xFor(index)}
                   y={chart.height - 16}
                   textAnchor="middle"
                 >
-                  {weekLabel(week)}
+                  {weekLabel(epiWeek)}
                 </text>
               ))}
-              {series.map(({ key, label, color }) => (
-                <g key={key}>
+              {drawLines.map((line) => {
+                const isPreviousYear = line.year === previousYear;
+                return (
                   <path
-                    className="epidemic-chart__line"
-                    d={linePath(weeks, key, plot.xFor, plot.yFor)}
-                    stroke={color}
+                    className={`epidemic-chart__line${isPreviousYear ? ' epidemic-chart__line--previous' : ''}`}
+                    d={linePath(line.points, plot.xFor, plot.yFor)}
+                    key={line.key}
+                    stroke={line.color}
+                    strokeDasharray={isPreviousYear ? '7 5' : undefined}
                   />
-                  {weeks.map((week, index) => {
-                    const count = week[key];
-                    if (count === null) return null;
-                    return (
-                      <circle
-                        className="epidemic-chart__point"
-                        cx={plot.xFor(index)}
-                        cy={plot.yFor(count)}
-                        fill={color}
-                        key={`${key}-${week.epiYear}-${week.epiWeek}`}
-                        r="2.8"
-                      >
-                        <title>
-                          {`${label}, SE ${weekLabel(week)}: ${count.toLocaleString('pt-BR')} notificações`}
-                        </title>
-                      </circle>
-                    );
-                  })}
-                </g>
-              ))}
+                );
+              })}
+              {[...drawLines].reverse().map((line) => {
+                const isPreviousYear = line.year === previousYear;
+                return (
+                  <g key={line.key}>
+                    {line.points.map(({ epiWeek, count }, index) => {
+                      if (count === null) return null;
+                      return (
+                        <circle
+                          className={`epidemic-chart__point${isPreviousYear ? ' epidemic-chart__point--previous' : ''}`}
+                          cx={plot.xFor(index)}
+                          cy={plot.yFor(count)}
+                          fill={line.color}
+                          key={`${line.key}-${epiWeek}`}
+                          r={isPreviousYear ? 5.2 : 3.7}
+                        >
+                          <title>
+                            {`${line.label}, ${line.year}, ${weekLabel(epiWeek)}: ${count.toLocaleString('pt-BR')} notificações`}
+                          </title>
+                        </circle>
+                      );
+                    })}
+                  </g>
+                );
+              })}
             </svg>
           </div>
-          <div className="epidemic-legend" role="list" aria-label="Legenda da curva">
-            {series.map(({ key, label, color }) => (
-              <span key={key} role="listitem">
-                <i style={{ backgroundColor: color }} aria-hidden="true" />
-                {label}
+
+          <div className="epidemic-legend" role="list" aria-label="Legenda da comparação">
+            {lines.map((line) => (
+              <span key={line.key} role="listitem">
+                <svg className="epidemic-legend__sample" viewBox="0 0 42 18" aria-hidden="true">
+                  <line
+                    x1="1"
+                    x2="41"
+                    y1="9"
+                    y2="9"
+                    stroke={line.color}
+                    strokeDasharray={line.year === previousYear ? '7 5' : undefined}
+                    strokeWidth={line.year === previousYear ? 2 : 3}
+                  />
+                  {line.year === previousYear ? (
+                    <circle
+                      cx="21"
+                      cy="9"
+                      fill={line.color}
+                      opacity="0.55"
+                      r="5"
+                      stroke="#fff"
+                      strokeWidth="1.6"
+                    />
+                  ) : (
+                    <circle
+                      cx="21"
+                      cy="9"
+                      r="4"
+                      fill={line.color}
+                      stroke="#fff"
+                      strokeWidth="1.5"
+                    />
+                  )}
+                </svg>
+                {line.label} · {line.year} (
+                {line.year === previousYear ? 'ano anterior' : 'ano atual'} ·{' '}
+                {line.points.filter(({ count }) => count !== null).length}/{line.points.length}{' '}
+                semanas visíveis)
               </span>
             ))}
           </div>
+          <p className="epidemic-card__comparison-note">
+            {previousYear === null ? (
+              'Não há dados do ano anterior para comparação neste período.'
+            ) : (
+              <>
+                Círculos preenchidos e linha contínua: {currentYear}. Círculos maiores e
+                translúcidos com linha tracejada: {previousYear}. As linhas conectam os pontos
+                visíveis; trechos sobre semanas suprimidas são guias visuais, não valores semanais
+                observados. As semanas estão alinhadas; a comparação vai até{' '}
+                {weekLabel(currentWeeks.at(-1)?.epiWeek ?? 1)}. Sem marcador em uma semana pode
+                indicar contagem suprimida para proteger a privacidade.{' '}
+                {disease === 'all'
+                  ? 'A escala vertical é compartilhada; filtre uma doença para ampliar a curva.'
+                  : `Escala vertical ajustada para ${diseaseSeries.find(({ key }) => key === disease)?.label ?? disease}.`}
+              </>
+            )}
+          </p>
+
+          <section className="age-distribution" aria-labelledby="age-distribution-title">
+            <div className="age-distribution__header">
+              <div>
+                <h3 id="age-distribution-title">Notificações por faixa etária</h3>
+                <p>Distribuição no ano epidemiológico {currentYear}</p>
+              </div>
+              <span className="age-distribution__unit">Casos notificados</span>
+            </div>
+            <div className="age-bars" role="list" aria-label="Casos notificados por faixa etária">
+              {ageRows.map(({ key, label, count }) => (
+                <div className="age-bar" key={key} role="listitem">
+                  <span className="age-bar__label">{label}</span>
+                  <div
+                    className="age-bar__track"
+                    role="img"
+                    aria-label={`${label}: ${count === null ? 'contagem suprimida' : `${count.toLocaleString('pt-BR')} notificações`}`}
+                  >
+                    {count !== null && count > 0 && (
+                      <span
+                        className="age-bar__fill"
+                        style={{
+                          width: `${Math.max(2, (count / highestAgeCount) * 100)}%`,
+                        }}
+                      />
+                    )}
+                  </div>
+                  <span
+                    className={`age-bar__value${count === null ? ' age-bar__value--suppressed' : ''}`}
+                  >
+                    {count === null ? 'Suprimido' : count.toLocaleString('pt-BR')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
           <p className="epidemic-card__note">
-            Período definido pela semana de início dos sintomas. Contagens de 1 a 4 são suprimidas
-            para proteger a privacidade.
+            Faixas etárias: 0–14, 15–29, 30–59 e 60 anos ou mais. Contagens de 1 a 4 e células
+            complementares são suprimidas para proteger a privacidade.
           </p>
         </>
       )}

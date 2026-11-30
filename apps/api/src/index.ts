@@ -3,7 +3,7 @@ import { and, count, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { arbovirusNotifications, healthFacilities } from './db/schema.ts';
-import { buildEpidemicCurve } from './epidemiology/epidemicCurve.ts';
+import { buildAgeDistribution, buildEpidemicCurve } from './epidemiology/epidemicCurve.ts';
 import { DOENCAS } from '@sentinela/shared';
 
 const port = Number(process.env.PORT ?? 3000);
@@ -72,7 +72,7 @@ createApp(
       )
       .orderBy(arbovirusNotifications.onsetEpiYear, arbovirusNotifications.onsetEpiWeek);
 
-    return buildEpidemicCurve(
+    const curve = buildEpidemicCurve(
       rows.flatMap((row) =>
         row.epiYear === null || row.epiWeek === null
           ? []
@@ -86,6 +86,41 @@ createApp(
             ],
       ),
     );
+
+    const latestWeek = curve.weeks[curve.weeks.length - 1];
+    if (!latestWeek) return { ...curve, ageGroups: buildAgeDistribution([]) };
+
+    const ageRows = await db
+      .select({
+        disease: arbovirusNotifications.disease,
+        ageYears: arbovirusNotifications.ageYears,
+        total: count(),
+      })
+      .from(arbovirusNotifications)
+      .where(
+        and(
+          eq(arbovirusNotifications.residenceMunicipalityCode, '355030'),
+          inArray(arbovirusNotifications.disease, DOENCAS),
+          eq(arbovirusNotifications.onsetEpiYear, latestWeek.epiYear),
+          gte(arbovirusNotifications.onsetEpiWeek, 1),
+          lte(arbovirusNotifications.onsetEpiWeek, latestWeek.epiWeek),
+          isNotNull(arbovirusNotifications.ageYears),
+          gte(arbovirusNotifications.ageYears, 0),
+          lte(arbovirusNotifications.ageYears, 120),
+        ),
+      )
+      .groupBy(arbovirusNotifications.disease, arbovirusNotifications.ageYears);
+
+    return {
+      ...curve,
+      ageGroups: buildAgeDistribution(
+        ageRows.flatMap((row) =>
+          row.ageYears === null
+            ? []
+            : [{ disease: row.disease, ageYears: row.ageYears, total: row.total }],
+        ),
+      ),
+    };
   },
 ).listen(port, () => {
   console.log(`API em http://localhost:${port}`);
