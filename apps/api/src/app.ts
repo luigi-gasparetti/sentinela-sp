@@ -5,16 +5,19 @@ import type {
   FacilityCatalogResponse,
   HealthResponse,
   HospitalBedCapacityResponse,
+  SymptomFrequencyResponse,
 } from '@sentinela/shared';
 
 export type FacilityCatalogLoader = () => Promise<FacilityCatalogItem[]>;
 export type EpidemicCurveLoader = () => Promise<EpidemicCurveResponse>;
 export type HospitalBedCapacityLoader = () => Promise<HospitalBedCapacityResponse>;
+export type SymptomFrequencyLoader = () => Promise<SymptomFrequencyResponse>;
 
 export function createApp(
   loadFacilities?: FacilityCatalogLoader,
   loadEpidemicCurve?: EpidemicCurveLoader,
   loadHospitalBedCapacity?: HospitalBedCapacityLoader,
+  loadSymptomFrequency?: SymptomFrequencyLoader,
 ) {
   const app = express();
 
@@ -63,6 +66,20 @@ export function createApp(
     } catch (error) {
       console.error('Falha ao carregar a capacidade de leitos cadastrados:', error);
       res.status(500).json({ error: 'Não foi possível carregar a capacidade de leitos.' });
+    }
+  });
+
+  app.get('/api/symptom-frequency', async (_req, res) => {
+    if (!loadSymptomFrequency) {
+      res.status(503).json({ error: 'O contexto epidemiológico dos sintomas está indisponível.' });
+      return;
+    }
+
+    try {
+      res.json(await loadSymptomFrequency());
+    } catch (error) {
+      console.error('Falha ao carregar o contexto epidemiológico dos sintomas:', error);
+      res.status(500).json({ error: 'Não foi possível carregar o contexto dos sintomas.' });
     }
   });
 

@@ -12,6 +12,7 @@
   "scripts": {
     "dev:api": "npm run dev -w @sentinela/api",
     "dev:web": "npm run dev -w @sentinela/web",
+    "etl:export": "npm run etl:export -w @sentinela/api",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "build": "npm run build --workspaces --if-present",

@@ -12,6 +12,7 @@ import {
   buildEpidemicCurve,
   buildHospitalizationByAge,
 } from './epidemiology/epidemicCurve.ts';
+import { buildSymptomFrequency } from './epidemiology/symptomFrequency.ts';
 import { buildRegisteredBedCapacity } from './facilities/bedCapacity.ts';
 import { DOENCAS } from '@sentinela/shared';
 
@@ -175,6 +176,28 @@ createApp(
       .orderBy(desc(hospitalCapacitySnapshots.observedAt));
 
     return buildRegisteredBedCapacity(rows);
+  },
+  async () => {
+    const epiYear = new Date().getFullYear();
+    const rows = await db
+      .select({
+        disease: arbovirusNotifications.disease,
+        epiYear: arbovirusNotifications.onsetEpiYear,
+        isConfirmed: arbovirusNotifications.isConfirmed,
+        residenceMunicipalityCode: arbovirusNotifications.residenceMunicipalityCode,
+        symptoms: arbovirusNotifications.symptoms,
+      })
+      .from(arbovirusNotifications)
+      .where(
+        and(
+          eq(arbovirusNotifications.residenceMunicipalityCode, '355030'),
+          inArray(arbovirusNotifications.disease, ['chikungunya', 'zika']),
+          eq(arbovirusNotifications.onsetEpiYear, epiYear),
+          eq(arbovirusNotifications.isConfirmed, true),
+        ),
+      );
+
+    return buildSymptomFrequency(rows, epiYear);
   },
 ).listen(port, () => {
   console.log(`API em http://localhost:${port}`);

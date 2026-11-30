@@ -10,10 +10,11 @@
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
     "db:push": "drizzle-kit push --config drizzle.config.ts",
     "db:seed": "node --env-file-if-exists=../../.env src/db/seed.ts",
+    "etl:export": "node --env-file-if-exists=../../.env src/etl/demas/export-runner.ts",
     "etl:facilities": "node --env-file-if-exists=../../.env src/etl/facilities/run.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "etl:arboviroses": "node src/etl/demas/sinan-runner.ts"
+    "etl:arboviroses": "node --env-file-if-exists=../../.env src/etl/demas/sinan-runner.ts"
   },
   "dependencies": {
     "@sentinela/shared": "*",

@@ -78,3 +78,5 @@ export interface EpidemicCurveResponse {
   ageGroups: EpidemicAgeGroup[];
   hospitalizationByAge: EpidemicHospitalizationByAge;
 }
+
+export * from './symptoms.ts';

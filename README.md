@@ -56,6 +56,8 @@ O campo `id_unidade` das notificações é o **código CNES** da unidade notific
 
 As faixas etárias são fixas: 0–14, 15–29, 30–59 e 60 anos ou mais. A idade é decodificada do campo SINAN `NU_IDADE_N` (unidade 4 em anos; unidades 1–3 representam menos de um ano), com fallback para idade legada e ano de nascimento. Registros sem idade válida não entram na distribuição etária. Células de 1 a 4 e células complementares são exibidas como suprimidas, nunca como zero.
 
+O relato de sintomas não é enviado nem salvo: a seleção e a localização do navegador permanecem na página, que calcula a rota e ordena unidades no próprio cliente. `GET /api/symptom-frequency` fornece apenas padrões agregados de fichas completas e confirmadas de chikungunya e zika para residentes de São Paulo no ano corrente; contagens pequenas e complementares são suprimidas com o mesmo limiar de privacidade. O encaminhamento diferencia Atenção Primária e urgência por sinais de alerta, sem sugerir diagnóstico, e mantém visível o aviso para procurar atendimento imediato e ligar 192 em emergências.
+
 ```
 ┌──────────────┐  HTTPS/JSON  ┌──────────────────────────────────────────┐
 │ PWA (React)  │ ───────────▶ │ Backend (Express)                        │
@@ -100,6 +102,30 @@ Por padrão, o importador não sobrescreve dados existentes. Para limpar e
 recarregar as tabelas de unidades, capacidade e notificações, execute
 `npm run db:seed -w @sentinela/api -- --reset`. Use essa opção apenas no banco
 local de desenvolvimento.
+
+Para popular o banco com as exportações do ETL, gere os arquivos processados e
+execute o importador:
+
+```bash
+npm run etl:arboviroses -w @sentinela/api -- --anos 2025-2026
+npm run db:seed -w @sentinela/api -- --reset
+npm run etl:facilities -w @sentinela/api
+```
+
+O importador lê as notificações de `data/processed/` e, por padrão, os arquivos
+de hospitais e UBS de `data/`. Se esses arquivos de estabelecimentos estiverem
+em outra pasta, configure também `SEED_DATA_DIR` e `ETL_DATA_DIR` no `.env`.
+Por exemplo, para usar os arquivos de exemplo em `data/bounded-seed/`:
+
+```dotenv
+SEED_DATA_DIR=../../data/bounded-seed
+ETL_DATA_DIR=../../data/processed
+```
+
+Esses caminhos relativos são resolvidos a partir de `apps/api`.
+Como os exemplos de hospitais não incluem coordenadas, execute o ETL de
+estabelecimentos depois do seed para atualizar UBS e hospitais e habilitar seus
+marcadores no mapa.
 
 Outros comandos úteis: `make db-status` mostra o estado dos serviços e
 `make db-down` para o PostgreSQL sem remover o volume de dados. Sem GNU Make,

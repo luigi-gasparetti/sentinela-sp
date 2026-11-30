@@ -75,7 +75,7 @@ const REGRAS_CLASSIFICACAO: Record<
 };
 
 export function interpretarClassificacaoFinal(
-  notificacao: NotificacaoNormalizada,
+  notificacao: Pick<NotificacaoNormalizada, 'doenca' | 'classificacaoFinal'>,
 ): InterpretacaoClassificacao {
   const codigo = notificacao.classificacaoFinal;
 

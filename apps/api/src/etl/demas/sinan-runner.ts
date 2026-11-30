@@ -7,7 +7,13 @@ import { pipeline } from 'node:stream/promises';
 
 const PASTA_PROJETO = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../');
 
-const PYTHON = process.env.PYTHON ?? resolve(PASTA_PROJETO, '.venv-sinan/bin/python');
+const PYTHON =
+  process.env.PYTHON ??
+  resolve(
+    PASTA_PROJETO,
+    '.venv-sinan',
+    ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python']),
+  );
 
 const SCRIPT_BAIXAR = resolve(PASTA_PROJETO, 'apps/api/scripts/baixar-sinan.py');
 const SCRIPT_LER = resolve(PASTA_PROJETO, 'apps/api/scripts/ler-sinan.py');

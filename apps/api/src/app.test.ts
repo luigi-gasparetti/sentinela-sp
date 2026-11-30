@@ -5,6 +5,7 @@ import type {
   EpidemicCurveResponse,
   FacilityCatalogItem,
   HospitalBedCapacityResponse,
+  SymptomFrequencyResponse,
 } from '@sentinela/shared';
 
 describe('GET /api/health', () => {
@@ -101,5 +102,30 @@ describe('GET /api/hospital-bed-capacity', () => {
 
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ error: 'A capacidade de leitos está indisponível.' });
+  });
+});
+
+describe('GET /api/symptom-frequency', () => {
+  it('returns only the aggregate symptom-frequency response', async () => {
+    const frequency: SymptomFrequencyResponse = {
+      epiYear: 2026,
+      denominator: 25,
+      patterns: [{ symptoms: ['fever', 'headache'], count: 8 }],
+    };
+    const res = await request(
+      createApp(undefined, undefined, undefined, async () => frequency),
+    ).get('/api/symptom-frequency');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(frequency);
+  });
+
+  it('reports when symptom-frequency data is unavailable', async () => {
+    const res = await request(createApp()).get('/api/symptom-frequency');
+
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({
+      error: 'O contexto epidemiológico dos sintomas está indisponível.',
+    });
   });
 });
