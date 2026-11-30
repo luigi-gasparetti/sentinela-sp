@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
+import type { FacilityCatalogItem } from '@sentinela/shared';
 
 describe('GET /api/health', () => {
   it('responde ok', async () => {
@@ -8,5 +9,37 @@ describe('GET /api/health', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'ok' });
+  });
+});
+
+describe('GET /api/facilities', () => {
+  it('returns the city facility catalog', async () => {
+    const facilities: FacilityCatalogItem[] = [
+      {
+        id: 1,
+        type: 'primary_care',
+        name: 'UBS Sé',
+        neighborhood: 'Sé',
+        street: 'Praça da Sé',
+        streetNumber: '100',
+        addressComplement: null,
+        postalCode: '01001000',
+        phoneNumber: null,
+        latitude: -23.55,
+        longitude: -46.63,
+      },
+    ];
+
+    const res = await request(createApp(async () => facilities)).get('/api/facilities');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ facilities });
+  });
+
+  it('reports when the catalog loader is not configured', async () => {
+    const res = await request(createApp()).get('/api/facilities');
+
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ error: 'O catálogo de unidades está indisponível.' });
   });
 });

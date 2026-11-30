@@ -10,3 +10,23 @@ export type ContagemPublica = number | null;
 export interface HealthResponse {
   status: 'ok';
 }
+
+export type FacilityType = 'primary_care' | 'hospital';
+
+export interface FacilityCatalogItem {
+  id: number;
+  type: FacilityType;
+  name: string;
+  neighborhood: string | null;
+  street: string | null;
+  streetNumber: string | null;
+  addressComplement: string | null;
+  postalCode: string | null;
+  phoneNumber: string | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface FacilityCatalogResponse {
+  facilities: FacilityCatalogItem[];
+}
