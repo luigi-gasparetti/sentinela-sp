@@ -128,6 +128,12 @@ function FacilityCard({
   );
 }
 
+function formatUpdatedAt(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'data indisponível';
+  return date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
 export function App() {
   const [facilities, setFacilities] = useState<FacilityCatalogItem[]>([]);
   const [status, setStatus] = useState<CatalogStatus>('loading');
@@ -138,6 +144,8 @@ export function App() {
   const [filter, setFilter] = useState<FacilityFilter>('all');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [reload, setReload] = useState(0);
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [fromCache, setFromCache] = useState(false);
 
   useEffect(() => {
     const updateActiveSection = () => {
@@ -161,10 +169,17 @@ export function App() {
         if (!response.ok) {
           throw new Error(`Falha ao carregar unidades (${response.status}).`);
         }
-        return (await response.json()) as { facilities: FacilityCatalogItem[] };
+        const cached = response.headers.get('x-from-cache') === 'true';
+        return {
+          body: (await response.json()) as { facilities: FacilityCatalogItem[] },
+          cached,
+          at: cached ? response.headers.get('x-cached-at') : new Date().toISOString(),
+        };
       })
-      .then((body) => {
+      .then(({ body, cached, at }) => {
         setFacilities(body.facilities);
+        setFromCache(cached);
+        setUpdatedAt(at);
         setStatus('ready');
       })
       .catch((error: unknown) => {
@@ -357,6 +372,20 @@ export function App() {
                 </div>
               </>
             )}
+
+            {status === 'ready' && updatedAt ? (
+              <p
+                className={
+                  fromCache ? 'catalog-updated catalog-updated--offline' : 'catalog-updated'
+                }
+                role="status"
+              >
+                {fromCache
+                  ? 'Sem conexão: mostrando a lista salva neste aparelho. '
+                  : 'Lista salva neste aparelho para uso sem internet. '}
+                Última atualização: {formatUpdatedAt(updatedAt)}.
+              </p>
+            ) : null}
 
             <p className="catalog-source">
               Fonte: Ministério da Saúde · lista oficial de unidades de saúde

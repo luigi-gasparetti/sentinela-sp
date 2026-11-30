@@ -2310,3 +2310,21 @@ main:focus {
 [data-contrast='high'] .epidemic-table thead th {
   background: #e6e6e6;
 }
+
+.catalog-updated {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: #eef6ff;
+  color: #17324d;
+  font-size: 0.85rem;
+}
+.catalog-updated--offline {
+  background: #fff4d6;
+  color: #5a3d00;
+}
+[data-contrast='high'] .catalog-updated {
+  background: #000 !important;
+  color: #fff !important;
+  border: 2px solid #fff;
+}
