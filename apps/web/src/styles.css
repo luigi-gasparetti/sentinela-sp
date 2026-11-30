@@ -1759,3 +1759,572 @@ h1,
     transition-duration: 0.01ms !important;
   }
 }
+
+.app-shell {
+  zoom: var(--font-scale, 1);
+}
+
+.catalog-layout {
+  min-height: calc(100vh / var(--font-scale, 1) - 78px);
+}
+
+.catalog-panel {
+  height: max(420px, calc(100vh / var(--font-scale, 1) - 114px));
+}
+
+.map-panel,
+.facility-map {
+  min-height: calc(100vh / var(--font-scale, 1) - 114px);
+}
+
+@media (max-width: 680px) {
+  .catalog-layout {
+    min-height: 0;
+  }
+
+  .map-panel,
+  .facility-map {
+    min-height: 420px;
+  }
+}
+
+@media (max-width: 1400px) {
+  :is(
+      [data-text-scale='120'],
+      [data-text-scale='130'],
+      [data-text-scale='140'],
+      [data-text-scale='150']
+    )
+    .site-header {
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    padding-block: 8px;
+  }
+
+  :is(
+      [data-text-scale='120'],
+      [data-text-scale='130'],
+      [data-text-scale='140'],
+      [data-text-scale='150']
+    )
+    .main-nav {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
+
+  :is(
+      [data-text-scale='120'],
+      [data-text-scale='130'],
+      [data-text-scale='140'],
+      [data-text-scale='150']
+    )
+    .main-nav
+    a {
+    min-height: 48px;
+  }
+
+  :is(
+      [data-text-scale='120'],
+      [data-text-scale='130'],
+      [data-text-scale='140'],
+      [data-text-scale='150']
+    )
+    .main-nav
+    a:first-child {
+    display: flex;
+  }
+  :is(
+      [data-text-scale='120'],
+      [data-text-scale='130'],
+      [data-text-scale='140'],
+      [data-text-scale='150']
+    )
+    .catalog-layout {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+  }
+
+  :is(
+      [data-text-scale='120'],
+      [data-text-scale='130'],
+      [data-text-scale='140'],
+      [data-text-scale='150']
+    )
+    .catalog-panel {
+    height: 640px;
+  }
+
+  :is(
+      [data-text-scale='120'],
+      [data-text-scale='130'],
+      [data-text-scale='140'],
+      [data-text-scale='150']
+    )
+    :is(.map-panel, .facility-map) {
+    min-height: 520px;
+  }
+
+  :is(
+      [data-text-scale='120'],
+      [data-text-scale='130'],
+      [data-text-scale='140'],
+      [data-text-scale='150']
+    )
+    .map-note {
+    max-width: calc(100% - 260px);
+  }
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 1000;
+  top: 8px;
+  left: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #0b3d24;
+  color: #fff;
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+main:focus {
+  outline: none;
+}
+
+.a11y-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 18px;
+  padding: 8px clamp(20px, 4vw, 58px);
+  background: #14251b;
+  color: #fff;
+  font-size: 13px;
+}
+
+.a11y-toolbar__group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.a11y-toolbar__button {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #fff;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.a11y-toolbar__button[aria-pressed='true'] {
+  background: #fff;
+  color: #14251b;
+}
+
+.a11y-toolbar__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.a11y-toolbar__value {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+:where(a, button, input, summary, [tabindex]):focus-visible {
+  outline: 3px solid #0b5fff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #fff;
+}
+
+.a11y-toolbar :focus-visible {
+  outline-color: #ffd54a;
+  box-shadow: none;
+}
+
+.map-marker-wrapper:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.map-marker-wrapper:focus-visible .map-marker {
+  outline: 4px solid #0b5fff;
+  outline-offset: 2px;
+}
+
+.epidemic-chart-scroll:focus-visible,
+.epidemic-table__scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+.epidemic-table {
+  margin: 8px 0 4px;
+  color: #26372c;
+  font-size: 13px;
+}
+
+.epidemic-table summary {
+  min-height: 32px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.epidemic-table__scroll {
+  max-height: 320px;
+  margin-top: 8px;
+  overflow: auto;
+  border: 1px solid #d5ded7;
+}
+
+.epidemic-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.epidemic-table th,
+.epidemic-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #e8eee9;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.epidemic-table thead th {
+  position: sticky;
+  top: 0;
+  background: #f1f6f2;
+}
+
+.epidemic-table th[scope='row'] {
+  text-align: left;
+}
+
+.faq {
+  padding: 32px 18px 48px;
+  background: #fff;
+}
+
+.faq__content {
+  max-width: 940px;
+  margin: 0 auto;
+}
+
+.faq h2 {
+  margin: 0 0 16px;
+  color: #14251b;
+  font-size: clamp(26px, 3vw, 34px);
+}
+
+.faq__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.faq__item {
+  border: 1px solid #cdd8d0;
+  border-radius: 10px;
+  background: #f7faf8;
+}
+
+.faq__item summary {
+  min-height: 44px;
+  padding: 12px 16px;
+  cursor: pointer;
+  color: #14251b;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.faq__item p {
+  margin: 0;
+  padding: 0 16px 14px;
+  color: #34443a;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+[data-contrast='high'] {
+  --green: #00522a;
+  --green-dark: #00351b;
+  --green-pale: #fff;
+  --ink: #000;
+  --muted: #000;
+  --line: #000;
+  --shadow: none;
+  color: #000;
+  background: #fff;
+}
+
+[data-contrast='high'] body,
+[data-contrast='high'] .app-shell,
+[data-contrast='high'] .epidemic-dashboard,
+[data-contrast='high'] .symptom-report,
+[data-contrast='high'] .faq,
+[data-contrast='high'] .catalog-layout {
+  background: #fff;
+}
+
+[data-contrast='high'] .a11y-toolbar {
+  background: #000;
+}
+
+[data-contrast='high']
+  :where(
+    h1,
+    h2,
+    h3,
+    h4,
+    p,
+    span,
+    legend,
+    summary,
+    label,
+    li,
+    th,
+    td,
+    strong,
+    i,
+    .brand__wordmark,
+    .main-nav a,
+    .eyebrow,
+    .symptom-option,
+    .epidemic-legend span,
+    .facility-card__name,
+    .facility-card__address
+  ) {
+  color: #000 !important;
+}
+
+[data-contrast='high'] .a11y-toolbar,
+[data-contrast='high'] .a11y-toolbar :is(span, button, output) {
+  color: #fff !important;
+}
+
+[data-contrast='high'] .a11y-toolbar__button[aria-pressed='true'] {
+  background: #fff;
+  color: #000 !important;
+}
+
+[data-contrast='high'] a.skip-link,
+[data-contrast='high'] .symptom-option--selected span {
+  color: #fff !important;
+}
+
+[data-contrast='high'] .brand__wordmark span {
+  color: #00522a !important;
+}
+
+[data-contrast='high']
+  :is(
+    .site-header,
+    .epidemic-card,
+    .hospitalization-card,
+    .bed-capacity-card,
+    .catalog-panel,
+    .map-panel,
+    .symptom-report__content,
+    .symptom-result__referral,
+    .symptom-result__frequency,
+    .symptom-facility-card,
+    .facility-card,
+    .faq__item,
+    .map-toolbar,
+    .map-legend,
+    .map-note,
+    .search-field,
+    .symptom-option
+  ) {
+  border: 2px solid #000;
+  background: #fff;
+  box-shadow: none;
+}
+
+[data-contrast='high'] .symptom-report__warning {
+  border: 3px solid #000;
+  background: #ffef00;
+  color: #000 !important;
+}
+
+[data-contrast='high'] .symptom-result__referral--emergency {
+  border-color: #000;
+  background: #ffe0e0;
+}
+
+[data-contrast='high'] .symptom-option--selected,
+[data-contrast='high'] .symptom-group--alarm .symptom-option--selected {
+  background: #000;
+}
+
+[data-contrast='high'] .symptom-option--selected span {
+  color: #fff;
+}
+
+[data-contrast='high'] .symptom-group--alarm legend,
+[data-contrast='high'] .epidemic-message--error p,
+[data-contrast='high'] .catalog-message--error p,
+[data-contrast='high'] .bed-capacity-card__message--error {
+  color: #9b0000 !important;
+}
+
+[data-contrast='high'] :is(.filter-chip, .disease-filter__button) {
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+}
+
+[data-contrast='high'] :is(.filter-chip--active, .disease-filter__button--active) {
+  background: #000;
+  color: #fff;
+}
+
+[data-contrast='high']
+  :is(
+    .epidemic-message button,
+    .catalog-message button,
+    .bed-capacity-card__message button,
+    .symptom-report__button,
+    .symptom-result__edit,
+    .symptom-result__retry
+  ) {
+  border: 2px solid #000;
+  background: #000;
+  color: #fff;
+}
+
+[data-contrast='high'] .symptom-report__button:disabled {
+  background: #595959;
+}
+
+[data-contrast='high'] .facility-card--selected {
+  border-width: 4px;
+}
+
+[data-contrast='high'] :is(.facility-card__phone, .facility-card__directions, a) {
+  color: #00229a !important;
+}
+
+[data-contrast='high'] .main-nav a {
+  color: #000 !important;
+}
+
+[data-contrast='high'] .main-nav .main-nav__active::after {
+  height: 5px;
+  background: #000;
+}
+
+[data-contrast='high'] .facility-badge--primary_care,
+[data-contrast='high'] .map-marker--primary_care,
+[data-contrast='high'] .map-legend__marker--ubs {
+  background: #00522a;
+}
+
+[data-contrast='high'] .facility-badge--hospital,
+[data-contrast='high'] .map-marker--hospital,
+[data-contrast='high'] .map-legend__marker--hospital {
+  background: #8f0000;
+}
+
+[data-contrast='high'] .facility-badge,
+[data-contrast='high'] .map-marker,
+[data-contrast='high'] .map-legend__marker {
+  color: #fff !important;
+}
+
+[data-contrast='high'] .map-marker {
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px #000;
+}
+
+[data-contrast='high'] :is(.age-bar__track, .hospitalization-bar__track) {
+  border: 2px solid #000;
+  background: #fff;
+}
+
+[data-contrast='high'] :is(.age-bar__fill, .hospitalization-bar__fill) {
+  background: #000;
+}
+
+[data-contrast='high'] .hospitalization-summary__track {
+  stroke: #bdbdbd;
+}
+
+[data-contrast='high'] .hospitalization-summary__value {
+  stroke: #000;
+}
+
+[data-contrast='high'] .epidemic-chart__grid-row line {
+  stroke: #767676;
+}
+
+[data-contrast='high'] :is(.epidemic-chart__grid-row text, .epidemic-chart__x-label) {
+  fill: #000;
+}
+
+[data-contrast='high'] .epidemic-chart__line {
+  stroke-width: 4;
+}
+
+[data-contrast='high'] .epidemic-chart__line--previous,
+[data-contrast='high'] .epidemic-chart__point--previous {
+  opacity: 1;
+}
+
+[data-contrast='high'] .epidemic-chart__point {
+  stroke: #000;
+  stroke-width: 2;
+}
+
+[data-contrast='high'] :where(a, button, input, summary, [tabindex]):focus-visible {
+  outline: 4px solid #000;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px #ffef00;
+}
+
+[data-contrast='high'] .a11y-toolbar :focus-visible {
+  outline-color: #ffef00;
+  box-shadow: none;
+}
+
+[data-contrast='high'] .map-marker-wrapper:focus-visible .map-marker {
+  outline: 4px solid #000;
+  box-shadow: 0 0 0 7px #ffef00;
+}
+
+[data-contrast='high'] .epidemic-table thead th {
+  background: #e6e6e6;
+}
+
+.catalog-updated {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: #eef6ff;
+  color: #17324d;
+  font-size: 0.85rem;
+}
+.catalog-updated--offline {
+  background: #fff4d6;
+  color: #5a3d00;
+}
+[data-contrast='high'] .catalog-updated {
+  background: #000 !important;
+  color: #fff !important;
+  border: 2px solid #fff;
+}

@@ -220,15 +220,18 @@ export function EpidemicCurve() {
   );
   return (
     <div className="epidemic-panels epidemic-panels--with-aside">
-      <section className="epidemic-card" aria-label="Panorama semanal de arboviroses">
+      <section
+        className="epidemic-card"
+        aria-label="Panorama semanal de dengue, zika e chikungunya"
+      >
         {status === 'loading' ? (
           <div className="epidemic-message" role="status">
             <span className="loading-spinner" aria-hidden="true" />
-            Carregando notificações…
+            Carregando casos…
           </div>
         ) : status === 'error' ? (
           <div className="epidemic-message epidemic-message--error" role="alert">
-            <p>Não foi possível carregar o panorama epidemiológico agora.</p>
+            <p>Não foi possível carregar os casos agora.</p>
             <button
               type="button"
               onClick={() => {
@@ -241,20 +244,20 @@ export function EpidemicCurve() {
           </div>
         ) : currentWeeks.length === 0 ? (
           <div className="epidemic-message" role="status">
-            <p>Ainda não há notificações para exibir.</p>
-            <span>Os dados aparecerão aqui quando a base de notificações for carregada.</span>
+            <p>Ainda não há casos para mostrar.</p>
+            <span>Os dados aparecerão aqui quando forem carregados.</span>
           </div>
         ) : (
           <>
             <div className="epidemic-card__header">
               <div>
-                <h2>Notificações por semana epidemiológica</h2>
+                <h2>Casos notificados por semana</h2>
                 <p>
-                  Residentes do município de São Paulo · comparação alinhada pela semana
-                  epidemiológica
+                  Moradores da cidade de São Paulo · semana epidemiológica (SE) é a contagem de
+                  semanas do ano usada pela saúde pública
                 </p>
               </div>
-              <div className="disease-filter" role="group" aria-label="Filtrar arbovirose">
+              <div className="disease-filter" role="group" aria-label="Filtrar por doença">
                 {(
                   [
                     ['all', 'Todas'],
@@ -276,18 +279,23 @@ export function EpidemicCurve() {
               </div>
             </div>
 
-            <div className="epidemic-chart-scroll">
+            <div
+              className="epidemic-chart-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Gráfico de casos por semana (use as setas para rolar)"
+            >
               <svg
                 className="epidemic-chart"
                 viewBox={`0 0 ${chart.width} ${chart.height}`}
                 role="img"
-                aria-label={`Notificações semanais de ${disease === 'all' ? 'todas as arboviroses' : disease} comparando ${currentYear}${previousYear === null ? '' : ` e ${previousYear}`}`}
+                aria-label={`Casos semanais de ${disease === 'all' ? 'dengue, zika e chikungunya' : disease} comparando ${currentYear}${previousYear === null ? '' : ` e ${previousYear}`}`}
               >
-                <title>Curva epidêmica semanal de arboviroses em São Paulo</title>
+                <title>Curva semanal de casos de dengue, zika e chikungunya em São Paulo</title>
                 <desc>
                   {previousYear === null
-                    ? `Círculos preenchidos e linhas contínuas representam ${currentYear}. A linha conecta os pontos visíveis; trechos sobre semanas suprimidas são guias visuais, não valores observados.`
-                    : `Círculos preenchidos e linhas contínuas representam ${currentYear}; círculos maiores e translúcidos com linhas tracejadas representam ${previousYear}. A linha conecta os pontos visíveis; trechos sobre semanas suprimidas são guias visuais, não valores observados. Os anos estão alinhados pela semana epidemiológica até ${weekLabel(currentWeeks.at(-1)?.epiWeek ?? 1)}.`}
+                    ? `Círculos preenchidos e linhas contínuas representam ${currentYear}. A linha liga os pontos visíveis; os trechos sobre semanas sem número são só um guia, não valores reais.`
+                    : `Círculos preenchidos e linhas contínuas representam ${currentYear}; círculos maiores e translúcidos com linhas tracejadas representam ${previousYear}. A linha liga os pontos visíveis; os trechos sobre semanas sem número são só um guia, não valores reais. Os anos estão alinhados pela semana até ${weekLabel(currentWeeks.at(-1)?.epiWeek ?? 1)}.`}
                 </desc>
                 {[0, 1, 2, 3, 4].map((tick) => {
                   const count = plot.step * tick;
@@ -398,11 +406,11 @@ export function EpidemicCurve() {
               ) : (
                 <>
                   Círculos preenchidos e linha contínua: {currentYear}. Círculos maiores e
-                  translúcidos com linha tracejada: {previousYear}. As linhas conectam os pontos
-                  visíveis; trechos sobre semanas suprimidas são guias visuais, não valores semanais
-                  observados. As semanas estão alinhadas; a comparação vai até{' '}
-                  {weekLabel(currentWeeks.at(-1)?.epiWeek ?? 1)}. Sem marcador em uma semana pode
-                  indicar contagem suprimida para proteger a privacidade.{' '}
+                  translúcidos com linha tracejada: {previousYear}. As linhas ligam os pontos
+                  visíveis; os trechos sobre semanas sem número são só um guia, não valores reais.
+                  As semanas estão alinhadas; a comparação vai até{' '}
+                  {weekLabel(currentWeeks.at(-1)?.epiWeek ?? 1)}. Semana sem marcador pode ter
+                  número oculto para proteger a privacidade.{' '}
                   {disease === 'all'
                     ? 'A escala vertical é compartilhada; filtre uma doença para ampliar a curva.'
                     : `Escala vertical ajustada para ${diseaseSeries.find(({ key }) => key === disease)?.label ?? disease}.`}
@@ -410,11 +418,50 @@ export function EpidemicCurve() {
               )}
             </p>
 
+            <details className="epidemic-table">
+              <summary>Ver os números do gráfico em tabela</summary>
+              <div
+                className="epidemic-table__scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Tabela de casos por semana"
+              >
+                <table>
+                  <caption className="sr-only">Casos notificados por semana</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Semana</th>
+                      {lines.map((line) => (
+                        <th scope="col" key={line.key}>
+                          {line.label} {line.year}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {currentWeeks.map(({ epiWeek }, index) => (
+                      <tr key={epiWeek}>
+                        <th scope="row">{weekLabel(epiWeek)}</th>
+                        {lines.map((line) => {
+                          const count = line.points[index]?.count ?? null;
+                          return (
+                            <td key={line.key}>
+                              {count === null ? 'Oculto' : count.toLocaleString('pt-BR')}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+
             <section className="age-distribution" aria-labelledby="age-distribution-title">
               <div className="age-distribution__header">
                 <div>
-                  <h3 id="age-distribution-title">Notificações por faixa etária</h3>
-                  <p>Distribuição no ano epidemiológico {currentYear}</p>
+                  <h3 id="age-distribution-title">Casos por faixa de idade</h3>
+                  <p>Distribuição no ano {currentYear}</p>
                 </div>
                 <span className="age-distribution__unit">Casos notificados</span>
               </div>
@@ -425,7 +472,7 @@ export function EpidemicCurve() {
                     <div
                       className="age-bar__track"
                       role="img"
-                      aria-label={`${label}: ${count === null ? 'contagem suprimida' : `${count.toLocaleString('pt-BR')} notificações`}`}
+                      aria-label={`${label}: ${count === null ? 'contagem oculta' : `${count.toLocaleString('pt-BR')} notificações`}`}
                     >
                       {count !== null && count > 0 && (
                         <span
@@ -439,20 +486,20 @@ export function EpidemicCurve() {
                     <span
                       className={`age-bar__value${count === null ? ' age-bar__value--suppressed' : ''}`}
                     >
-                      {count === null ? 'Suprimido' : count.toLocaleString('pt-BR')}
+                      {count === null ? 'Oculto' : count.toLocaleString('pt-BR')}
                     </span>
                   </div>
                 ))}
               </div>
             </section>
             <p className="epidemic-card__note">
-              Faixas etárias: 0–14, 15–29, 30–59 e 60 anos ou mais. Contagens de 1 a 4 e células
-              complementares são suprimidas para proteger a privacidade.
+              Faixas de idade: 0–14, 15–29, 30–59 e 60 anos ou mais. Números de 1 a 4 casos ficam
+              ocultos para proteger a privacidade das pessoas.
             </p>
           </>
         )}
       </section>
-      <aside className="epidemic-panels__aside" aria-label="Gravidade e retaguarda">
+      <aside className="epidemic-panels__aside" aria-label="Gravidade e leitos hospitalares">
         {status === 'ready' && response && currentYear !== null && latestEpiWeek !== null && (
           <HospitalizationByAge
             data={response.hospitalizationByAge}
