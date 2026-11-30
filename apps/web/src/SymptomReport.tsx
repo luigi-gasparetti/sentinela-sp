@@ -128,10 +128,10 @@ function frequencyText(
   selectedSymptoms: SymptomSelectionId[],
 ): string {
   if (response.denominator === null) {
-    return 'Não há registros completos suficientes para divulgar esta frequência.';
+    return 'Ainda não há dados completos suficientes para mostrar esta frequência.';
   }
   if (response.denominator === 0) {
-    return `Ainda não há notificações confirmadas com ficha de sintomas completa em ${response.epiYear}.`;
+    return `Ainda não há casos confirmados com ficha de sintomas completa em ${response.epiYear}.`;
   }
 
   const selectedCommonSymptoms = COMMON_SYMPTOMS.filter(({ id }) =>
@@ -141,11 +141,11 @@ function frequencyText(
     sameSymptomSet(symptoms, selectedCommonSymptoms),
   );
   if (pattern?.count === null) {
-    return 'A frequência desta combinação não é divulgada para proteger a privacidade.';
+    return 'Este número não é mostrado para proteger a privacidade.';
   }
 
   const percentage = pattern ? Math.round((pattern.count / response.denominator) * 100) : 0;
-  return `Entre as notificações confirmadas de chikungunya e zika em São Paulo, em ${response.epiYear}, ${percentage}% também registraram esta combinação de sintomas.`;
+  return `Entre os casos confirmados de chikungunya e zika em São Paulo, em ${response.epiYear}, ${percentage}% também tiveram esta combinação de sintomas.`;
 }
 
 function sameSymptomSet(left: readonly string[], right: readonly string[]): boolean {
@@ -236,11 +236,11 @@ export function SymptomReport({ facilities, catalogStatus }: SymptomReportProps)
   return (
     <section className="symptom-report" id="relato" aria-labelledby="symptom-report-title">
       <div className="symptom-report__content">
-        <p className="eyebrow">RELATO DE SINTOMAS E ROTA DE CUIDADO</p>
+        <p className="eyebrow">RELATO DE SINTOMAS E ONDE BUSCAR CUIDADO</p>
         <h2 id="symptom-report-title">Relate seus sintomas</h2>
         <p className="symptom-report__intro">
-          Selecione o que está sentindo para ver uma orientação de atendimento e unidades de saúde
-          em São Paulo.
+          Marque o que você está sentindo para ver para onde ir e quais unidades de saúde ficam em
+          São Paulo.
         </p>
 
         <aside className="symptom-report__warning" aria-label="Aviso importante">
@@ -250,9 +250,9 @@ export function SymptomReport({ facilities, catalogStatus }: SymptomReportProps)
         </aside>
 
         <div className="symptom-report__privacy" role="note">
-          Sua seleção e localização são usadas apenas nesta página: não são enviadas nem
-          armazenadas. O contexto epidemiológico é agregado e protegido por supressão de contagens
-          pequenas.
+          Sua escolha e sua localização são usadas só nesta página: não são enviadas nem guardadas.
+          Os números de casos são somados de muitas pessoas, e valores muito pequenos ficam ocultos
+          para proteger a privacidade.
         </div>
 
         <form
@@ -332,12 +332,12 @@ export function SymptomReport({ facilities, catalogStatus }: SymptomReportProps)
               <h3>
                 {referral.level === 'emergency'
                   ? 'Procure um serviço de urgência'
-                  : 'Atenção Primária à Saúde recomendada'}
+                  : 'Procure um posto de saúde (UBS)'}
               </h3>
               <p>
                 {referral.level === 'emergency'
-                  ? 'Você marcou pelo menos um sinal de alerta. Procure agora uma UPA ou pronto-socorro com retaguarda hospitalar. Se houver risco imediato ou não puder chegar com segurança, ligue 192 (SAMU).'
-                  : 'Com os sintomas selecionados e sem sinal de alerta marcado, a porta de entrada indicada para avaliação é uma Unidade Básica de Saúde (UBS). Se o quadro piorar ou surgir um sinal de alerta, procure urgência.'}
+                  ? 'Você marcou pelo menos um sinal de alerta. Procure agora uma UPA ou pronto-socorro, que têm atendimento hospitalar completo. Se houver risco imediato ou você não puder chegar com segurança, ligue 192 (SAMU).'
+                  : 'Com os sintomas marcados e sem sinal de alerta, o melhor primeiro passo é uma UBS (Unidade Básica de Saúde, o posto de saúde). Se piorar ou surgir um sinal de alerta, procure um pronto-socorro.'}
               </p>
             </div>
 
@@ -375,7 +375,9 @@ export function SymptomReport({ facilities, catalogStatus }: SymptomReportProps)
                       <article className="symptom-facility-card" key={facility.id}>
                         <div className="symptom-facility-card__topline">
                           <h4>{facility.name}</h4>
-                          <span>{facility.type === 'primary_care' ? 'UBS' : 'Hospital'}</span>
+                          <span>
+                            {facility.type === 'primary_care' ? 'UBS (posto)' : 'Hospital'}
+                          </span>
                         </div>
                         <p>{addressFor(facility) || 'Endereço não informado'}</p>
                         {distanceKm !== null && (
@@ -401,17 +403,17 @@ export function SymptomReport({ facilities, catalogStatus }: SymptomReportProps)
             </div>
 
             <div className="symptom-result__frequency">
-              <h3>Contexto epidemiológico</h3>
+              <h3>O que dizem os dados</h3>
               {containsAlarmSign ? (
                 <p>
-                  A frequência não é exibida para sinais de alerta. Procure atendimento conforme a
-                  orientação acima.
+                  Não mostramos esse número quando há sinal de alerta. Procure atendimento conforme
+                  a orientação acima.
                 </p>
               ) : frequencyStatus === 'loading' ? (
                 <p role="status">Carregando dados agregados…</p>
               ) : frequencyStatus === 'error' ? (
                 <div>
-                  <p>Não foi possível carregar o contexto epidemiológico agora.</p>
+                  <p>Não foi possível carregar esses dados agora.</p>
                   <button
                     className="symptom-result__retry"
                     type="button"
@@ -427,9 +429,8 @@ export function SymptomReport({ facilities, catalogStatus }: SymptomReportProps)
                 <>
                   <p>{frequencyText(frequency, selectedSymptoms)}</p>
                   <p className="symptom-result__note">
-                    Cálculo descritivo sobre fichas completas de notificações confirmadas de
-                    chikungunya e zika no município e ano indicados. Não representa diagnóstico
-                    individual.
+                    Conta feita com casos confirmados de chikungunya e zika que têm a ficha de
+                    sintomas completa, na cidade e no ano indicados. Não é um diagnóstico para você.
                   </p>
                 </>
               ) : null}

@@ -38,8 +38,8 @@ export function RegisteredBedCapacity() {
     <section className="bed-capacity-card" aria-labelledby="bed-capacity-title">
       <header className="bed-capacity-card__header">
         <div>
-          <h2 id="bed-capacity-title">Capacidade instalada de leitos</h2>
-          <p>Leitos cadastrados nos hospitais do município.</p>
+          <h2 id="bed-capacity-title">Leitos nos hospitais</h2>
+          <p>Quantidade de leitos registrados nos hospitais da cidade.</p>
         </div>
       </header>
 
@@ -80,12 +80,12 @@ export function RegisteredBedCapacity() {
             <article
               className="bed-capacity-stat"
               role="listitem"
-              aria-label={`Leitos complementares cadastrados: ${formatBeds(capacity?.complementaryBeds ?? null)}`}
+              aria-label={`Leitos de UTI cadastrados: ${formatBeds(capacity?.complementaryBeds ?? null)}`}
             >
               <span className="bed-capacity-stat__mark" aria-hidden="true">
                 UTI
               </span>
-              <span className="bed-capacity-stat__label">Leitos complementares (UTI)</span>
+              <span className="bed-capacity-stat__label">Leitos de UTI (cuidados intensivos)</span>
               <strong className="bed-capacity-stat__value">
                 {formatBeds(capacity?.complementaryBeds ?? null)}
               </strong>
@@ -93,8 +93,8 @@ export function RegisteredBedCapacity() {
           </div>
 
           <p className="bed-capacity-card__note">
-            Soma os valores informados no cadastro mais recente de cada hospital. São leitos
-            cadastrados, não ocupação.
+            Soma dos leitos informados no registro mais recente de cada hospital. São leitos que
+            existem no cadastro, não os que estão livres ou ocupados.
           </p>
         </>
       )}

@@ -4,6 +4,8 @@ import L from 'leaflet';
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import { EpidemicCurve } from './EpidemicCurve.tsx';
 import { SymptomReport } from './SymptomReport.tsx';
+import { AccessibilityToolbar } from './AccessibilityToolbar.tsx';
+import { Faq } from './Faq.tsx';
 
 type CatalogStatus = 'loading' | 'ready' | 'error';
 type FacilityFilter = 'all' | FacilityType;
@@ -87,7 +89,7 @@ function FacilityCard({
   onSelect: () => void;
 }) {
   const address = addressFor(facility);
-  const label = facility.type === 'primary_care' ? 'UBS' : 'Hospital';
+  const label = facility.type === 'primary_care' ? 'UBS (posto)' : 'Hospital';
 
   return (
     <article className={`facility-card${selected ? ' facility-card--selected' : ''}`}>
@@ -129,9 +131,9 @@ function FacilityCard({
 export function App() {
   const [facilities, setFacilities] = useState<FacilityCatalogItem[]>([]);
   const [status, setStatus] = useState<CatalogStatus>('loading');
-  const [activeSection, setActiveSection] = useState<'panorama' | 'relato' | 'catalogo'>(
-    'panorama',
-  );
+  const [activeSection, setActiveSection] = useState<
+    'panorama' | 'relato' | 'catalogo' | 'duvidas'
+  >('panorama');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FacilityFilter>('all');
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -140,7 +142,11 @@ export function App() {
   useEffect(() => {
     const updateActiveSection = () => {
       const section = window.location.hash.slice(1);
-      setActiveSection(section === 'relato' || section === 'catalogo' ? section : 'panorama');
+      setActiveSection(
+        section === 'relato' || section === 'catalogo' || section === 'duvidas'
+          ? section
+          : 'panorama',
+      );
     };
     window.addEventListener('hashchange', updateActiveSection);
     updateActiveSection();
@@ -199,6 +205,10 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#conteudo">
+        Pular para o conteúdo
+      </a>
+      <AccessibilityToolbar />
       <header className="site-header">
         <a className="brand" href="#panorama" aria-label="Sentinela SP, início">
           <span className="brand__mark" aria-hidden="true">
@@ -230,21 +240,28 @@ export function App() {
           >
             Unidades de saúde
           </a>
+          <a
+            className={activeSection === 'duvidas' ? 'main-nav__active' : undefined}
+            href="#duvidas"
+            aria-current={activeSection === 'duvidas' ? 'location' : undefined}
+          >
+            Dúvidas
+          </a>
         </nav>
       </header>
 
-      <main>
+      <main id="conteudo" tabIndex={-1}>
         <section
           className="epidemic-dashboard"
           id="panorama"
           aria-labelledby="epidemic-dashboard-title"
         >
           <div className="epidemic-dashboard__content">
-            <p className="eyebrow">ARBOVIROSES EM SÃO PAULO</p>
-            <h1 id="epidemic-dashboard-title">Panorama de arboviroses</h1>
+            <p className="eyebrow">DOENÇAS DO MOSQUITO EM SÃO PAULO</p>
+            <h1 id="epidemic-dashboard-title">Panorama de dengue, zika e chikungunya</h1>
             <p className="epidemic-dashboard__subtitle">
-              Acompanhe as notificações semanais de dengue, chikungunya e zika entre moradores do
-              município.
+              Veja quantos casos foram registrados por semana entre moradores da cidade de São
+              Paulo.
             </p>
             <EpidemicCurve />
           </div>
@@ -258,7 +275,7 @@ export function App() {
               <p className="eyebrow">ATENDIMENTO EM SÃO PAULO</p>
               <h2 id="catalog-title">Onde buscar atendimento?</h2>
               <p className="catalog-subtitle">
-                Encontre UBS e hospitais do município de São Paulo.
+                Encontre postos de saúde (UBS) e hospitais na cidade de São Paulo.
               </p>
             </div>
 
@@ -280,7 +297,7 @@ export function App() {
               {(
                 [
                   ['all', 'Todas'],
-                  ['primary_care', 'UBS'],
+                  ['primary_care', 'UBS (posto de saúde)'],
                   ['hospital', 'Hospital'],
                 ] as const
               ).map(([value, label]) => (
@@ -342,7 +359,7 @@ export function App() {
             )}
 
             <p className="catalog-source">
-              Fonte: Ministério da Saúde · Cadastro de estabelecimentos de saúde
+              Fonte: Ministério da Saúde · lista oficial de unidades de saúde
             </p>
           </section>
 
@@ -374,12 +391,14 @@ export function App() {
                     key={facility.id}
                     position={[facility.latitude, facility.longitude]}
                     icon={markerIcon(facility.type, facility.id === selectedId)}
+                    title={facility.name}
+                    alt={`${facility.type === 'primary_care' ? 'UBS' : 'Hospital'}: ${facility.name}`}
                     eventHandlers={{ click: () => setSelectedId(facility.id) }}
                   >
                     <Popup>
                       <strong>{facility.name}</strong>
                       <br />
-                      {facility.type === 'primary_care' ? 'UBS' : 'Hospital'}
+                      {facility.type === 'primary_care' ? 'UBS (posto de saúde)' : 'Hospital'}
                       {facility.neighborhood && ` · ${facility.neighborhood}`}
                     </Popup>
                   </Marker>
@@ -388,7 +407,7 @@ export function App() {
             </MapContainer>
             <div className="map-legend" aria-label="Legenda do mapa">
               <span>
-                <i className="map-legend__marker map-legend__marker--ubs">+</i> UBS
+                <i className="map-legend__marker map-legend__marker--ubs">+</i> UBS (posto de saúde)
               </span>
               <span>
                 <i className="map-legend__marker map-legend__marker--hospital">H</i> Hospital
@@ -401,6 +420,8 @@ export function App() {
             )}
           </section>
         </div>
+
+        <Faq />
       </main>
     </div>
   );

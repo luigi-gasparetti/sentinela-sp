@@ -24,7 +24,7 @@ O Sentinela SP reúne essas informações em uma fonte única, em linguagem aces
 | **E3 – Relato de sintomas e rota de cuidado** | US07 lista de sintomas e sinais de alarme (SINAN) · US08 encaminhamento por protocolo do MS · US09 frequência do conjunto de sintomas entre casos confirmados · US10 aviso não descartável |
 | **E4 – Gravidade e retaguarda** | US11 proporção de internação por faixa etária · US12 capacidade instalada de leitos |
 | **E5 – Capacidades offline** | US13 cache de estabelecimentos · US14 instalação como PWA |
-| **E6 – Acessibilidade** | US15 alto contraste e escala de fonte · US16 navegação por teclado · US17 linguagem simples |
+| **E6 – Acessibilidade** | US15 alto contraste e escala de fonte (100–150%), com preferências salvas no navegador · US16 navegação por teclado (link "Pular para o conteúdo", foco visível, tabela alternativa ao gráfico) · US17 linguagem simples (termos técnicos explicados e seção "Dúvidas") |
 
 [Protótipo no Figma](https://www.figma.com/proto/ZeUHuFk32qVMJ1oax3kFW0/Sentinela-SP?node-id=1-2&p=f&t=SchZelGCWii63nvS-1&scaling=min-zoom&content-scaling=fixed&page-id=0%3A1)
 

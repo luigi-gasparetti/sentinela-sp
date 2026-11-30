@@ -10,7 +10,7 @@ const percentageFormatter = new Intl.NumberFormat('pt-BR', {
 const ringCircumference = 2 * Math.PI * 32;
 
 function percentage(value: number | null): string {
-  return value === null ? 'Suprimido' : percentageFormatter.format(value);
+  return value === null ? 'Oculto' : percentageFormatter.format(value);
 }
 
 export function HospitalizationByAge({
@@ -28,10 +28,10 @@ export function HospitalizationByAge({
     <section className="hospitalization-card" aria-labelledby="hospitalization-title">
       <header className="hospitalization-card__header">
         <div>
-          <h2 id="hospitalization-title">Internações por faixa etária</h2>
-          <p>Proporção de notificações que evoluíram para internação.</p>
+          <h2 id="hospitalization-title">Internações por idade</h2>
+          <p>De cada 100 casos notificados, quantos precisaram ser internados.</p>
         </div>
-        <span className="hospitalization-card__scope">Todas as arboviroses</span>
+        <span className="hospitalization-card__scope">Dengue, zika e chikungunya</span>
       </header>
 
       <div className="hospitalization-card__summary">
@@ -56,11 +56,15 @@ export function HospitalizationByAge({
           </svg>
           <div className="hospitalization-summary__text">
             <strong>{percentage(data.overallProportion)}</strong>
-            <span>do total elegível</span>
+            <span>dos casos com dados completos</span>
           </div>
         </div>
 
-        <div className="hospitalization-bars" role="list" aria-label="Proporção por faixa etária">
+        <div
+          className="hospitalization-bars"
+          role="list"
+          aria-label="Internações por faixa de idade"
+        >
           {AGE_GROUPS.map(({ key, label }) => {
             const proportion =
               data.ageGroups.find(({ ageGroup }) => ageGroup === key)?.proportion ?? null;
@@ -91,9 +95,9 @@ export function HospitalizationByAge({
       </div>
 
       <p className="hospitalization-card__note">
-        Período: ano epidemiológico {epiYear}, até SE {String(throughWeek).padStart(2, '0')}. São
-        consideradas notificações com idade e situação de internação informadas; taxas que possam
-        revelar contagens menores que 5 são suprimidas.
+        Período: ano {epiYear}, até a semana {String(throughWeek).padStart(2, '0')} (SE). Só entram
+        casos com idade e informação de internação preenchidas. Valores baseados em menos de 5 casos
+        ficam ocultos para proteger a privacidade.
       </p>
     </section>
   );
