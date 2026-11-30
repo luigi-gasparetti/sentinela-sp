@@ -20,9 +20,9 @@ O Sentinela SP reúne essas informações em uma fonte única, em linguagem aces
 | Épico | User stories |
 |---|---|
 | **E1 – Panorama de arboviroses** | US01 curva epidêmica semanal · US02 distribuição por faixa etária · US03 comparação com o ano anterior |
-| **E2 – Onde buscar atendimento** | US04 catálogo de UBS e hospitais · US05 busca e filtro por tipo · US06 endereço e contato |
+| **E2 – Onde buscar atendimento** | US04 catálogo de UBS e hospitais · US05 busca e filtro por tipo · US06 endereço e rota até a unidade |
 | **E3 – Relato de sintomas e rota de cuidado** | US07 lista de sintomas e sinais de alarme (SINAN) · US08 encaminhamento por protocolo do MS · US09 frequência do conjunto de sintomas entre casos confirmados · US10 aviso não descartável |
-| **E4 – Gravidade e retaguarda** | US11 proporção de internação por faixa etária · US12 capacidade de leitos |
+| **E4 – Gravidade e retaguarda** | US11 proporção de internação por faixa etária · US12 capacidade instalada de leitos |
 | **E5 – Capacidades offline** | US13 cache de estabelecimentos · US14 instalação como PWA |
 | **E6 – Acessibilidade** | US15 alto contraste e escala de fonte · US16 navegação por teclado · US17 linguagem simples |
 
@@ -30,13 +30,18 @@ O Sentinela SP reúne essas informações em uma fonte única, em linguagem aces
 
 ## Fonte de dados
 
-[API de Dados Abertos do Ministério da Saúde (DEMAS)](https://apidadosabertos.saude.gov.br/v1/)
+[API de Dados Abertos do Ministério da Saúde (DEMAS)](https://apidadosabertos.saude.gov.br/v1/), base `https://apidadosabertos.saude.gov.br` (os endpoints não usam o prefixo `/v1`)
 
 | Endpoint | Uso |
 |---|---|
-| `/arboviroses/dengue`, `/arboviroses/chikungunya`, `/arboviroses/zikavirus` | Notificações (SINAN) |
+| `/arboviroses/chikungunya`, `/arboviroses/zikavirus` | Notificações (SINAN) |
 | `/assistencia-a-saude/unidade-basicas-de-saude` | UBS |
-| `/assistencia-a-saude/hospitais-e-leitos` | Hospitais e leitos |
+| `/assistencia-a-saude/hospitais-e-leitos` | Hospitais e leitos cadastrados (sem ocupação) |
+| `/cnes/estabelecimentos` | Coordenadas oficiais CNES associadas aos hospitais por endereço |
+
+O cliente HTTP reutilizável do ETL aplica timeout de 60 s e até 3 novas tentativas para falhas de rede, timeout, HTTP 429 e erros 5xx, com espera exponencial limitada a 8 s. A paginação limita páginas a 100 registros e salva checkpoints em `data/checkpoints/demas`; eles são removidos após a carga no banco concluir.
+
+As notificações de **dengue** vêm dos [microdados SINAN do OpenDataSUS](https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Dengue/csv/) (`DENGBR25.csv.zip` e `DENGBR26.csv.zip`), pois o endpoint `/arboviroses/dengue` não responde para anos recentes (#37).
 
 O campo `id_unidade` das notificações é o **código CNES** da unidade notificadora. Ele permite ligar cada notificação ao estabelecimento que a registrou.
 
@@ -46,6 +51,10 @@ O campo `id_unidade` das notificações é o **código CNES** da unidade notific
 - **Camadas:** rotas → serviços → repositórios → integração externa.
 - **ETL em background:** ingere, normaliza e agrega os dados sem bloquear as requisições.
 - **Monólito modular.**
+
+`GET /api/epidemic-curve` agrupa notificações pela semana de início dos sintomas para residentes do município de São Paulo (código IBGE `355030`), completa semanas sem registros com zero e aplica supressão primária e complementar às contagens pequenas. A resposta inclui o total de arboviroses, os totais por doença, os anos com dados e a distribuição etária do ano mais recente. A comparação visual alinha as semanas epidemiológicas do ano mais recente e do ano anterior, quando disponíveis.
+
+As faixas etárias são fixas: 0–14, 15–29, 30–59 e 60 anos ou mais. A idade é decodificada do campo SINAN `NU_IDADE_N` (unidade 4 em anos; unidades 1–3 representam menos de um ano), com fallback para idade legada e ano de nascimento. Registros sem idade válida não entram na distribuição etária. Células de 1 a 4 e células complementares são exibidas como suprimidas, nunca como zero.
 
 ```
 ┌──────────────┐  HTTPS/JSON  ┌──────────────────────────────────────────┐
@@ -64,14 +73,37 @@ TypeScript · React · Vite · Express · Vitest · Supertest · ESLint · Prett
 
 ## Como rodar
 
-Requer Node 24 (`nvm use`).
+Requer Node 24 (`nvm use`) e Docker Compose. O Makefile é opcional e requer
+GNU Make instalado.
 
 ```bash
 npm install
 cp .env.example .env
+make db-setup
 npm run dev:api   # http://localhost:3000
 npm run dev:web   # http://localhost:5173
 ```
+
+O PostgreSQL local fica disponível em `localhost:5432`. Para importar os
+arquivos JSON de exemplo, coloque-os em `data/` (ignorado pelo Git) ou defina
+`SEED_DATA_DIR` no `.env` com o caminho da pasta. `make db-setup` inicia o
+PostgreSQL, sincroniza o schema sem apagar dados existentes e importa os dados. Ele não sobrescreve tabelas
+que já tenham dados; para executar as etapas separadamente, use:
+
+```bash
+npm run db:up
+npm run db:push -w @sentinela/api
+npm run db:seed -w @sentinela/api
+```
+
+Por padrão, o importador não sobrescreve dados existentes. Para limpar e
+recarregar as tabelas de unidades, capacidade e notificações, execute
+`npm run db:seed -w @sentinela/api -- --reset`. Use essa opção apenas no banco
+local de desenvolvimento.
+
+Outros comandos úteis: `make db-status` mostra o estado dos serviços e
+`make db-down` para o PostgreSQL sem remover o volume de dados. Sem GNU Make,
+os comandos `npm run` acima continuam disponíveis.
 
 | Comando | O que faz |
 |---|---|
@@ -80,6 +112,10 @@ npm run dev:web   # http://localhost:5173
 | `npm run typecheck` | Checagem de tipos |
 | `npm run format` | Formata o código com Prettier |
 | `npm run build` | Build de produção do frontend |
+| `npm run db:up` | Inicia o PostgreSQL local |
+| `npm run db:down` | Para o PostgreSQL local |
+| `npm run db:push -w @sentinela/api` | Sincroniza o schema com o banco local |
+| `npm run db:seed -w @sentinela/api` | Importa os JSONs de exemplo |
 
 ## Estrutura
 
