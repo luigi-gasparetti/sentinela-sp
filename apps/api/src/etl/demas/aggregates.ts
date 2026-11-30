@@ -1,4 +1,3 @@
-
 import type { Doenca, NotificacaoNormalizada } from "./types.ts";
 import type { ResultadoProcessamento } from "./processor.ts";
 import { interpretarClassificacaoFinal } from "./classification.ts";

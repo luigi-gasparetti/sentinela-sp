@@ -1,4 +1,3 @@
-
 import type { NotificacaoNormalizada } from "./types.ts";
 
 export type CategoriaCriterio =

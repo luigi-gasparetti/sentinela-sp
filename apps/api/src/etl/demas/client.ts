@@ -1,4 +1,3 @@
-
 import type { Doenca, RegistroBruto } from "./types.ts";
 
 const URL_BASE = "https://apidadosabertos.saude.gov.br/arboviroses";
@@ -98,6 +97,6 @@ export async function* iterarNotificacoes(
 			break;
 		}
 
-		offset++;
+		offset += limite;
 	}
 }

@@ -1,4 +1,3 @@
-
 import type { ProblemaValidacao } from "./validators.ts";
 import type { ResultadoProcessamento } from "./processor.ts";
 

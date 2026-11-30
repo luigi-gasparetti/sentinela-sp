@@ -2,17 +2,21 @@
 
 ## 1. Visão geral
 
-O ETL de arboviroses obtém notificações epidemiológicas disponibilizadas pelo Departamento de Monitoramento, Avaliação e Disseminação de Informações Estratégicas em Saúde (DEMAS), normaliza os registros, avalia sua qualidade e disponibiliza os resultados em arquivos JSON.
+O ETL de arboviroses obtém notificações epidemiológicas de diferentes fontes oficiais do Ministério da Saúde, normaliza os registros, avalia sua qualidade e disponibiliza os resultados em arquivos JSON.
 
-Atualmente, a execução de exportação contempla chikungunya e Zika. A ingestão de dengue ainda não está incluída no executor.
+Atualmente, são utilizadas duas fontes:
+- **DEMAS:** chikungunya e Zika, por meio da API de Dados Abertos.
+- **SINAN:** dengue, por meio dos arquivos anuais disponibilizados em formato Parquet.
 
 O processamento é dividido nas seguintes etapas:
 
-1. Extração dos registros da API do DEMAS.
+1. Extração ou leitura dos registros da fonte correspondente.
 2. Normalização dos campos para uma estrutura padronizada.
 3. Validação dos registros e identificação de problemas de qualidade.
 4. Geração de um relatório consolidado de qualidade.
 5. Exportação das notificações normalizadas e dos metadados em JSON.
+
+As duas fontes utilizam o mesmo processamento de normalização, validação e exportação.
 
 ## 2. Fonte de dados
 
@@ -24,7 +28,7 @@ Endpoints:
 - Chikungunya: https://apidadosabertos.saude.gov.br/arboviroses/chikungunya
 - Zika: https://apidadosabertos.saude.gov.br/arboviroses/zikavirus
 
-### 2.1. Consulta e paginação
+### 2.1. Consulta e paginação DEMAS
 
 As consultas utilizam os seguintes parâmetros:
 
@@ -32,11 +36,13 @@ As consultas utilizam os seguintes parâmetros:
 |---|---|
 | `id_municip` | Código do município de notificação |
 | `limit` | Quantidade máxima de registros por página |
-| `offset` | Número da página, começando em zero |
+| `offset` | Deslocamento em linhas a partir do primeiro registro |
 
 O limite padrão é de 1.000 registros por página, sendo esse também o limite máximo aceito pelo cliente.
 
-A paginação é feita incrementando `offset` em uma unidade a cada requisição. A extração termina quando uma página retorna menos registros do que o limite solicitado.
+A paginação utiliza deslocamentos em linhas. O primeiro pedido utiliza `offset=0`, e cada requisição seguinte incrementa o deslocamento pelo limite da página. Por exemplo, com limite de 1.000 registros, os offsets utilizados são `0`, `1000`, `2000` e assim sucessivamente.
+
+A extração termina quando uma página retorna menos registros do que o limite solicitado.
 
 O cliente verifica a estrutura da resposta e interrompe a execução com erro caso a resposta HTTP não seja bem-sucedida ou não contenha uma lista válida de registros.
 
@@ -48,17 +54,46 @@ Esse filtro não deve ser interpretado automaticamente como local de infecção 
 
 O município de residência é preservado separadamente, quando informado pela fonte.
 
+### 2.3. SINAN — Dengue
+
+A ingestão de dengue utiliza os arquivos anuais de microdados do SINAN disponibilizados pelo OpenDataSUS, em formato Parquet.
+
+Os arquivos contêm notificações de todo o território nacional. Antes do processamento, o script `apps/api/scripts/ler-sinan.py`:
+
+1. Lê o arquivo Parquet.
+2. Converte os nomes das colunas para minúsculas.
+3. Filtra os registros pelo município de notificação `355030`.
+4. Normaliza as colunas de data para o formato `YYYY-MM-DD`.
+5. Exporta os registros filtrados em JSON.
+
+O JSON intermediário é então processado pelo mesmo pipeline de normalização, validação e exportação utilizado para os dados do DEMAS.
+
+O arquivo anual utilizado atualmente é `DENGBR26.parquet`, correspondente aos dados de 2026.
+
+O processamento depende de Python, pandas e pyarrow.
+
+Exemplo de preparação do arquivo intermediário:
+
+```bash
+python apps/api/scripts/ler-sinan.py \
+	data/raw/sinan/dengue-2026/DENGBR26.parquet \
+	> data/processed/sinan/dengue-2026-bruto.json
+```
+
+O município utilizado no filtro corresponde ao município de notificação (`ID_MUNICIP`), e não ao município de residência (`ID_MN_RESI`).
+
 ## 3. Arquivos exportados
 
 Os arquivos gerados ficam em:
 
-```text
 data/
 └── processed/
-    └── demas/
-        ├── chikungunya.json
-        └── zika.json
-```
+	├── demas/
+	│   ├── chikungunya.json
+	│   └── zika.json
+	└── sinan/
+		├── dengue-2026-bruto.json
+		└── dengue.json
 
 Cada arquivo contém três propriedades principais:
 
@@ -335,13 +370,29 @@ Casos por semana e unidade:
 
 ## 6. Execução e testes
 
-A execução da exportação é realizada pelo script:
+A exportação é realizada pelo script:
 
 ```text
 apps/api/src/etl/demas/export-runner.ts
 ```
 
-A partir da raiz do repositório, execute:
+### 6.1. Preparação dos dados do SINAN
+
+Para gerar o arquivo intermediário de dengue, é necessário ter Python, pandas e pyarrow instalados.
+
+A partir da raiz do repositório:
+
+```bash
+python apps/api/scripts/ler-sinan.py \
+	data/raw/sinan/dengue-2026/DENGBR26.parquet \
+	> data/processed/sinan/dengue-2026-bruto.json
+```
+
+O arquivo Parquet deve estar disponível no caminho indicado.
+
+### 6.2. Exportação
+
+Depois de gerar o arquivo intermediário do SINAN, execute:
 
 ```bash
 node apps/api/src/etl/demas/export-runner.ts
@@ -349,14 +400,15 @@ node apps/api/src/etl/demas/export-runner.ts
 
 O script:
 
-1. Cria o diretório de saída, caso ainda não exista.
-2. Exporta chikungunya e Zika.
-3. Salva os resultados em `data/processed/demas/`.
-4. Exibe o total de notificações processadas e o caminho dos arquivos gerados.
+1. Consulta a API DEMAS para chikungunya e Zika.
+2. Lê os registros intermediários de dengue do SINAN.
+3. Processa as três doenças utilizando o pipeline compartilhado.
+4. Gera os respectivos relatórios de qualidade.
+5. Salva os arquivos finais em `data/processed/demas/` e `data/processed/sinan/`.
 
 A execução utiliza a data local de São Paulo como data de referência.
 
-### Testes
+### 6.3. Testes
 
 Para executar os testes da API:
 
@@ -372,10 +424,12 @@ npm run typecheck -w @sentinela/api
 
 ## 7. Situação atual e limitações
 
-- A ingestão e exportação de chikungunya estão implementadas.
-- A ingestão e exportação de Zika estão implementadas.
-- A ingestão e exportação de dengue ainda não estão incluídas no executor atual.
-- As agregações por semana e por CNES estão implementadas, mas ainda não são incluídas nos arquivos exportados.
+- A ingestão e exportação de chikungunya estão implementadas utilizando a API DEMAS.
+- A ingestão e exportação de Zika estão implementadas utilizando a API DEMAS.
+- A ingestão e exportação de dengue estão implementadas utilizando os arquivos anuais do SINAN.
+- As três doenças utilizam o mesmo modelo de notificações normalizadas e relatório de qualidade.
+- As agregações por semana epidemiológica e por CNES estão implementadas, mas ainda não são incluídas nos arquivos exportados.
 - A integração com o banco de dados não faz parte desta etapa do ETL.
+- A ingestão de dengue depende da disponibilidade do arquivo anual do SINAN e da geração prévia do JSON intermediário.
 
 A estrutura descrita neste documento representa o contrato atual dos arquivos exportados e pode ser utilizada como referência para a integração com as demais partes do sistema.

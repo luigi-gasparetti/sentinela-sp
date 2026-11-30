@@ -77,7 +77,7 @@ describe("iterarNotificacoes", () => {
             return url.searchParams.get("offset");
         });
 
-        expect(offsets).toEqual(["0", "1", "2"]);
+        expect(offsets).toEqual(["0", "2", "4"]);
     });
 
 	it("utiliza o endpoint correto para zika", async () => {
@@ -171,5 +171,5 @@ it("faz uma última consulta quando a quantidade de registros é exatamente o li
 	const segundaUrl = new URL(String(fetcher.mock.calls[1]![0]));
 
 	expect(primeiraUrl.searchParams.get("offset")).toBe("0");
-	expect(segundaUrl.searchParams.get("offset")).toBe("1");
+	expect(segundaUrl.searchParams.get("offset")).toBe("2");
 });
