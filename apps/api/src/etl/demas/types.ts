@@ -6,50 +6,50 @@
  */
 export type RegistroBruto = Record<string, unknown>;
 
-export type UnidadeIdade = "horas" | "dias" | "meses" | "anos";
+export type UnidadeIdade = 'horas' | 'dias' | 'meses' | 'anos';
 
 export interface Idade {
-    unidade: UnidadeIdade;
-    quantidade: number;
+  unidade: UnidadeIdade;
+  quantidade: number;
 }
 
 export interface SemanaEpidemiologica {
-    ano: number;
-    semana: number;
+  ano: number;
+  semana: number;
 }
 
-export type Doenca = "dengue" | "chikungunya" | "zika";
+export type Doenca = 'dengue' | 'chikungunya' | 'zika';
 
 /**
  * Representa um registro após a normalização dos campos
  * que serão utilizados pela aplicação.
  */
 export interface NotificacaoNormalizada {
-    doenca: Doenca;
+  doenca: Doenca;
 
-    anoNotificacao: number | null;
-    anoNascimento: number | null;
+  anoNotificacao: number | null;
+  anoNascimento: number | null;
 
-    dataNotificacao: string | null;
-    dataInicioSintomas: string | null;
-    dataObito: string | null;
-    dataEncerramento: string | null;
-    dataDigitacao: string | null;
+  dataNotificacao: string | null;
+  dataInicioSintomas: string | null;
+  dataObito: string | null;
+  dataEncerramento: string | null;
+  dataDigitacao: string | null;
 
-    semanaNotificacao: SemanaEpidemiologica | null;
-    semanaInicioSintomas: SemanaEpidemiologica | null;
+  semanaNotificacao: SemanaEpidemiologica | null;
+  semanaInicioSintomas: SemanaEpidemiologica | null;
 
-    idade: Idade | null;
-    sexo: string | null;
+  idade: Idade | null;
+  sexo: string | null;
 
-    municipioNotificacao: string | null;
-    municipioResidencia: string | null;
-    cnes: string | null;
+  municipioNotificacao: string | null;
+  municipioResidencia: string | null;
+  cnes: string | null;
 
-    classificacaoFinal: string | null;
-    criterioConfirmacao: string | null;
-    evolucao: string | null;
+  classificacaoFinal: string | null;
+  criterioConfirmacao: string | null;
+  evolucao: string | null;
 
-    hospitalizacao?: string | null;
-	sintomas?: Record<string, string | null>;
+  hospitalizacao?: string | null;
+  sintomas?: Record<string, string | null>;
 }
