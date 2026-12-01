@@ -1,4 +1,8 @@
-.PHONY: db-up db-schema db-seed db-setup db-status db-down
+.PHONY: check-years db-up db-schema db-seed db-setup data-update db-status db-down
+.NOTPARALLEL: db-setup data-update
+
+check-years:
+	$(if $(strip $(ANOS)),,$(error Informe ANOS, por exemplo: make data-update ANOS=2025-2026))
 
 db-up:
 	docker compose up -d --wait
@@ -9,7 +13,13 @@ db-schema: db-up
 db-seed: db-schema
 	npm run db:seed -w @sentinela/api
 
-db-setup: db-seed
+db-setup: check-years db-schema
+	$(MAKE) data-update ANOS="$(ANOS)"
+
+data-update: check-years db-up
+	npm run etl:arboviroses -w @sentinela/api -- --anos $(ANOS)
+	npm run etl:facilities -w @sentinela/api
+	npm run db:refresh-notifications -w @sentinela/api
 
 db-status:
 	docker compose ps
