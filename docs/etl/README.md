@@ -446,6 +446,13 @@ O uso do cache não impede a atualização dos dados do DEMAS: as consultas à A
 
 A execução utiliza a data local de São Paulo como data de referência.
 
+Para carregar as exportações no PostgreSQL depois da ingestão, execute
+`npm run db:refresh-notifications -w @sentinela/api`. Esse comando substitui
+todas as notificações em uma transação, sem apagar estabelecimentos ou leitos.
+Os dados de dengue ficam limitados aos anos exportados. Para preparar ou
+atualizar também os estabelecimentos, siga o fluxo completo de
+[primeira execução e atualização](../../README.md#como-rodar-pela-primeira-vez).
+
 ### 6.3. Testes
 
 Para executar os testes da API:

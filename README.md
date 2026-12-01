@@ -41,7 +41,7 @@ O Sentinela SP reúne essas informações em uma fonte única, em linguagem aces
 
 O cliente HTTP reutilizável do ETL aplica timeout de 60 s e até 3 novas tentativas para falhas de rede, timeout, HTTP 429 e erros 5xx, com espera exponencial limitada a 8 s. A paginação limita páginas a 100 registros e salva checkpoints em `data/checkpoints/demas`; eles são removidos após a carga no banco concluir.
 
-As notificações de **dengue** vêm dos [microdados SINAN do OpenDataSUS](https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Dengue/csv/) (`DENGBR25.csv.zip` e `DENGBR26.csv.zip`), pois o endpoint `/arboviroses/dengue` não responde para anos recentes (#37).
+As notificações de **dengue** vêm dos [microdados SINAN do OpenDataSUS](https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINAN/Dengue/parquet/) (arquivos anuais Parquet), pois o endpoint `/arboviroses/dengue` não responde para anos recentes (#37).
 
 O campo `id_unidade` das notificações é o **código CNES** da unidade notificadora. Ele permite ligar cada notificação ao estabelecimento que a registrou.
 
@@ -73,63 +73,225 @@ O relato de sintomas não é enviado nem salvo: a seleção e a localização do
 
 TypeScript · React · Vite · Express · Vitest · Supertest · ESLint · Prettier · PostgreSQL
 
-## Como rodar
+## Como rodar pela primeira vez
 
-Requer Node 24 (`nvm use`) e Docker Compose. O Makefile é opcional e requer
-GNU Make instalado.
+Os comandos abaixo são executados na **raiz do repositório**, no terminal. Não
+é necessário instalar o Make. Para experimentar rapidamente, use a opção de
+demonstração; a carga completa está descrita em seguida.
+
+### Opção rápida: demonstração com amostra
+
+Esta opção cria um PostgreSQL **separado** na porta `55432` e não altera o
+banco completo da aplicação. Requer Git, Node.js 24 ou superior, Docker com
+Compose em execução e Python 3.10 ou superior com `venv` e `pip`. Clone e configure:
 
 ```bash
+git clone https://github.com/luigi-gasparetti/sentinela-sp.git
+cd sentinela-sp
 npm install
-cp .env.example .env
-make db-setup
-npm run dev:api   # http://localhost:3000
-npm run dev:web   # http://localhost:5173
 ```
 
-O PostgreSQL local fica disponível em `localhost:5432`. Para importar os
-arquivos JSON de exemplo, coloque-os em `data/` (ignorado pelo Git) ou defina
-`SEED_DATA_DIR` no `.env` com o caminho da pasta. `make db-setup` inicia o
-PostgreSQL, sincroniza o schema sem apagar dados existentes e importa os dados. Ele não sobrescreve tabelas
-que já tenham dados; para executar as etapas separadamente, use:
+Crie o ambiente Python:
+
+```powershell
+# Windows (PowerShell)
+py -3 -m venv .venv-sinan
+.\.venv-sinan\Scripts\python.exe -m pip install pandas pyarrow
+```
+
+```bash
+# macOS ou Linux
+python3 -m venv .venv-sinan
+.venv-sinan/bin/python -m pip install pandas pyarrow
+```
+
+Inicie o Docker e, na raiz, execute:
+
+```bash
+npm run demo:setup
+```
+
+Ou, com GNU Make, use `make demo-setup`. O comando inicia o banco de
+demonstração, cria o schema e coleta uma amostra de dengue do SINAN, de
+chikungunya e zika do DEMAS, de UBS e hospitais/leitos do DEMAS e de
+coordenadas do CNES. São usados no máximo 100 registros de cada doença, parte
+das páginas de UBS, hospitais e CNES e apenas um ano de dengue. O SINAN ainda
+precisa baixar o arquivo anual completo quando não está em cache. O ano padrão
+é o atual; para escolher outro ano disponível, defina `DEMO_ANO` no ambiente
+antes de executar o comando. Por exemplo:
+
+```powershell
+# Windows (PowerShell)
+$env:DEMO_ANO = "2026"
+npm run demo:setup
+```
+
+```bash
+# macOS ou Linux
+DEMO_ANO=2026 npm run demo:setup
+```
+
+O processo interrompe a coleta após nove minutos e informa o erro se as fontes
+forem lentas ou estiverem indisponíveis; o primeiro download da imagem Docker,
+a conexão e o computador afetam o tempo total. Se a coleta falhar, nenhuma
+amostra nova é gravada no banco. Após configurar, abra dois terminais:
+
+```bash
+# Terminal 1: API conectada ao banco de demonstração
+npm run demo:api
+```
+
+```bash
+# Terminal 2: interface
+npm run dev:web
+```
+
+Acesse **http://localhost:5173**. Pare outra API que esteja usando a porta
+3000 antes de iniciar `demo:api`. A demonstração substitui apenas os dados do
+seu próprio banco ao ser executada novamente. Para pará-lo sem apagar os dados,
+use `make demo-down` ou
+`docker compose -p sentinela-sp-demo -f compose.demo.yaml down`.
+
+**A amostra é parcial e não representativa.** Contagens, tendências,
+comparações, estabelecimentos, leitos e coordenadas podem estar ausentes ou
+incompletos; não use os resultados para decisões de saúde. A API e o banco não
+atualizam os dados automaticamente. Para obter o conjunto completo, siga a
+opção abaixo.
+
+### Opção completa
+
+### 1. Pré-requisitos
+
+- Git e Node.js 24 ou superior, com npm (`node --version` e `npm --version`).
+- Docker com Docker Compose; inicie o Docker Desktop ou o serviço Docker antes
+  de continuar (`docker compose version`).
+- Python 3.10 ou superior com suporte a `venv` e `pip`, necessário para importar a dengue.
+- Conexão com a internet e espaço em disco para baixar e processar os dados.
+- GNU Make é opcional. Se não estiver disponível (por exemplo, no Windows),
+  siga os comandos alternativos indicados abaixo.
+
+### 2. Clonar e configurar
+
+```bash
+git clone https://github.com/luigi-gasparetti/sentinela-sp.git
+cd sentinela-sp
+npm install
+```
+
+Se ainda não existir um arquivo `.env` na raiz, crie-o a partir do exemplo.
+Se já existir, preserve-o e confira suas configurações:
+
+```powershell
+# Windows (PowerShell)
+Copy-Item .env.example .env
+```
+
+```bash
+# macOS ou Linux
+cp .env.example .env
+```
+
+Os valores de exemplo são para desenvolvimento local. Se alterar a porta ou as
+credenciais do PostgreSQL, atualize também `DATABASE_URL` no `.env`.
+
+### 3. Preparar o Python para o ETL
+
+Crie o ambiente virtual e instale as dependências. O runner procura
+`.venv-sinan` automaticamente; não é necessário ativá-lo.
+
+```powershell
+# Windows (PowerShell)
+py -3 -m venv .venv-sinan
+.\.venv-sinan\Scripts\python.exe -m pip install pandas pyarrow
+```
+
+```bash
+# macOS ou Linux
+python3 -m venv .venv-sinan
+.venv-sinan/bin/python -m pip install pandas pyarrow
+```
+
+Se a variável de ambiente `PYTHON` estiver definida, o runner usa esse
+interpretador em vez do ambiente virtual; ele também precisa dessas
+dependências.
+
+### 4. Criar o banco e carregar os dados
+
+Escolha o intervalo de anos de dengue que deseja manter no banco e execute:
+
+```bash
+make db-setup ANOS=2025-2026
+```
+
+Sem GNU Make, execute as mesmas etapas **na ordem**, aguardando o término de
+cada uma:
 
 ```bash
 npm run db:up
+docker compose ps
 npm run db:push -w @sentinela/api
-npm run db:seed -w @sentinela/api
+npm run etl:arboviroses -w @sentinela/api -- --anos 2025-2026
+npm run etl:facilities -w @sentinela/api
+npm run db:refresh-notifications -w @sentinela/api
 ```
 
-Por padrão, o importador não sobrescreve dados existentes. Para limpar e
-recarregar as tabelas de unidades, capacidade e notificações, execute
-`npm run db:seed -w @sentinela/api -- --reset`. Use essa opção apenas no banco
-local de desenvolvimento.
+Após `db:up`, aguarde o serviço `db` ficar saudável antes de executar
+`db:push`. O banco usa a porta local 5432 por padrão; se ela estiver ocupada,
+altere `POSTGRES_PORT` e a porta em `DATABASE_URL`. O volume do Docker conserva
+os dados entre reinicializações.
 
-Para popular o banco com as exportações do ETL, gere os arquivos processados e
-execute o importador:
+O intervalo `2025-2026` é apenas um exemplo inclusivo: use anos disponíveis e
+inclua **todos os anos de dengue que deseja manter**. O processo baixa arquivos
+SINAN e consulta o DEMAS e o CNES; pode demorar, depende da disponibilidade das
+fontes e grava arquivos ignorados pelo Git em `data/`. Não são necessários
+arquivos JSON de exemplo. Se alguma etapa falhar, corrija o erro e execute
+novamente; não avance para a próxima etapa manualmente.
+
+### Atualizar um banco existente
+
+Com o banco e o schema já configurados, execute:
 
 ```bash
-npm run etl:arboviroses -w @sentinela/api -- --anos 2025-2026
-npm run db:seed -w @sentinela/api -- --reset
-npm run etl:facilities -w @sentinela/api
+make data-update ANOS=2025-2026
 ```
 
-O importador lê as notificações de `data/processed/` e, por padrão, os arquivos
-de hospitais e UBS de `data/`. Se esses arquivos de estabelecimentos estiverem
-em outra pasta, configure também `SEED_DATA_DIR` e `ETL_DATA_DIR` no `.env`.
-Por exemplo, para usar os arquivos de exemplo em `data/bounded-seed/`:
+Sem Make, inicie o banco e execute os três comandos `etl:arboviroses`,
+`etl:facilities` e `db:refresh-notifications` mostrados acima, na mesma ordem.
+O importador lê as exportações geradas em `data/processed/`.
 
-```dotenv
-SEED_DATA_DIR=../../data/bounded-seed
-ETL_DATA_DIR=../../data/processed
+**Atenção:** cada atualização substitui todas as notificações existentes pelo
+conjunto exportado, inclusive os anos de dengue fora do intervalo escolhido.
+Não é uma atualização incremental. A substituição ocorre em uma transação e
+preserva os estabelecimentos e leitos; o ETL de estabelecimentos atualiza UBS e
+substitui os hospitais e seus retratos de leitos em uma transação separada.
+Se uma exportação estiver ausente, inválida ou vazia para uma doença que já tem
+notificações, a importação de notificações é abortada. Uma falha após a
+atualização dos estabelecimentos pode deixar estes atualizados e as
+notificações antigas: confira o erro e execute o processo novamente. Não rode
+duas atualizações ao mesmo tempo.
+
+O comando é manual: não existe agendamento automático. Mais detalhes sobre as
+fontes e o ETL estão em [docs/etl/README.md](docs/etl/README.md).
+
+### 5. Iniciar a aplicação
+
+Abra **dois terminais** na raiz do projeto:
+
+```bash
+# Terminal 1: API
+npm run dev:api
 ```
 
-Esses caminhos relativos são resolvidos a partir de `apps/api`.
-Como os exemplos de hospitais não incluem coordenadas, execute o ETL de
-estabelecimentos depois do seed para atualizar UBS e hospitais e habilitar seus
-marcadores no mapa.
+```bash
+# Terminal 2: interface
+npm run dev:web
+```
 
-Outros comandos úteis: `make db-status` mostra o estado dos serviços e
-`make db-down` para o PostgreSQL sem remover o volume de dados. Sem GNU Make,
-os comandos `npm run` acima continuam disponíveis.
+Acesse **http://localhost:5173**. Mantenha os dois terminais e o Docker ativos.
+Para encerrar cada servidor, pressione `Ctrl+C`; `npm run db:down` para o banco
+sem remover seu volume. Nas próximas execuções, inicie o Docker, rode
+`npm run db:up` e inicie os dois servidores; não é necessário importar tudo
+novamente.
 
 | Comando | O que faz |
 |---|---|
@@ -141,7 +303,10 @@ os comandos `npm run` acima continuam disponíveis.
 | `npm run db:up` | Inicia o PostgreSQL local |
 | `npm run db:down` | Para o PostgreSQL local |
 | `npm run db:push -w @sentinela/api` | Sincroniza o schema com o banco local |
-| `npm run db:seed -w @sentinela/api` | Importa os JSONs de exemplo |
+| `npm run db:seed -w @sentinela/api` | Importa notificações e estabelecimentos dos arquivos locais |
+| `npm run db:refresh-notifications -w @sentinela/api` | Substitui as notificações pelas exportações ETL |
+| `make db-setup ANOS=2025-2026` | Inicia o banco, sincroniza o schema e importa os dados |
+| `make data-update ANOS=2025-2026` | Atualiza os dados de um banco já configurado |
 
 ## Estrutura
 
