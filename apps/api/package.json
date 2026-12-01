@@ -11,6 +11,8 @@
     "db:push": "drizzle-kit push --config drizzle.config.ts",
     "db:seed": "node --env-file-if-exists=../../.env src/db/seed.ts",
     "db:refresh-notifications": "node --env-file-if-exists=../../.env src/db/refreshNotifications.ts",
+    "demo:setup": "node --env-file-if-exists=../../.env src/demo/setup.ts",
+    "demo:api": "node --env-file-if-exists=../../.env src/demo/api.ts",
     "etl:export": "node --env-file-if-exists=../../.env src/etl/demas/export-runner.ts",
     "etl:facilities": "node --env-file-if-exists=../../.env src/etl/facilities/run.ts",
     "typecheck": "tsc --noEmit",

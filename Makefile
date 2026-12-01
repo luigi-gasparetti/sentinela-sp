@@ -1,4 +1,4 @@
-.PHONY: check-years db-up db-schema db-seed db-setup data-update db-status db-down
+.PHONY: check-years db-up db-schema db-seed db-setup data-update db-status db-down demo-setup demo-api demo-down
 .NOTPARALLEL: db-setup data-update
 
 check-years:
@@ -26,3 +26,12 @@ db-status:
 
 db-down:
 	docker compose down
+
+demo-setup:
+	npm run demo:setup
+
+demo-api:
+	npm run demo:api
+
+demo-down:
+	docker compose -p sentinela-sp-demo -f compose.demo.yaml down

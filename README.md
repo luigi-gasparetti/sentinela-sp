@@ -76,14 +76,96 @@ TypeScript · React · Vite · Express · Vitest · Supertest · ESLint · Prett
 ## Como rodar pela primeira vez
 
 Os comandos abaixo são executados na **raiz do repositório**, no terminal. Não
-é necessário instalar o Make.
+é necessário instalar o Make. Para experimentar rapidamente, use a opção de
+demonstração; a carga completa está descrita em seguida.
+
+### Opção rápida: demonstração com amostra
+
+Esta opção cria um PostgreSQL **separado** na porta `55432` e não altera o
+banco completo da aplicação. Requer Git, Node.js 24 ou superior, Docker com
+Compose em execução e Python 3.10 ou superior com `venv` e `pip`. Clone e configure:
+
+```bash
+git clone https://github.com/luigi-gasparetti/sentinela-sp.git
+cd sentinela-sp
+npm install
+```
+
+Crie o ambiente Python:
+
+```powershell
+# Windows (PowerShell)
+py -3 -m venv .venv-sinan
+.\.venv-sinan\Scripts\python.exe -m pip install pandas pyarrow
+```
+
+```bash
+# macOS ou Linux
+python3 -m venv .venv-sinan
+.venv-sinan/bin/python -m pip install pandas pyarrow
+```
+
+Inicie o Docker e, na raiz, execute:
+
+```bash
+npm run demo:setup
+```
+
+Ou, com GNU Make, use `make demo-setup`. O comando inicia o banco de
+demonstração, cria o schema e coleta uma amostra de dengue do SINAN, de
+chikungunya e zika do DEMAS, de UBS e hospitais/leitos do DEMAS e de
+coordenadas do CNES. São usados no máximo 100 registros de cada doença, parte
+das páginas de UBS, hospitais e CNES e apenas um ano de dengue. O SINAN ainda
+precisa baixar o arquivo anual completo quando não está em cache. O ano padrão
+é o atual; para escolher outro ano disponível, defina `DEMO_ANO` no ambiente
+antes de executar o comando. Por exemplo:
+
+```powershell
+# Windows (PowerShell)
+$env:DEMO_ANO = "2026"
+npm run demo:setup
+```
+
+```bash
+# macOS ou Linux
+DEMO_ANO=2026 npm run demo:setup
+```
+
+O processo interrompe a coleta após nove minutos e informa o erro se as fontes
+forem lentas ou estiverem indisponíveis; o primeiro download da imagem Docker,
+a conexão e o computador afetam o tempo total. Se a coleta falhar, nenhuma
+amostra nova é gravada no banco. Após configurar, abra dois terminais:
+
+```bash
+# Terminal 1: API conectada ao banco de demonstração
+npm run demo:api
+```
+
+```bash
+# Terminal 2: interface
+npm run dev:web
+```
+
+Acesse **http://localhost:5173**. Pare outra API que esteja usando a porta
+3000 antes de iniciar `demo:api`. A demonstração substitui apenas os dados do
+seu próprio banco ao ser executada novamente. Para pará-lo sem apagar os dados,
+use `make demo-down` ou
+`docker compose -p sentinela-sp-demo -f compose.demo.yaml down`.
+
+**A amostra é parcial e não representativa.** Contagens, tendências,
+comparações, estabelecimentos, leitos e coordenadas podem estar ausentes ou
+incompletos; não use os resultados para decisões de saúde. A API e o banco não
+atualizam os dados automaticamente. Para obter o conjunto completo, siga a
+opção abaixo.
+
+### Opção completa
 
 ### 1. Pré-requisitos
 
 - Git e Node.js 24 ou superior, com npm (`node --version` e `npm --version`).
 - Docker com Docker Compose; inicie o Docker Desktop ou o serviço Docker antes
   de continuar (`docker compose version`).
-- Python 3 com suporte a `venv` e `pip`, necessário para importar a dengue.
+- Python 3.10 ou superior com suporte a `venv` e `pip`, necessário para importar a dengue.
 - Conexão com a internet e espaço em disco para baixar e processar os dados.
 - GNU Make é opcional. Se não estiver disponível (por exemplo, no Windows),
   siga os comandos alternativos indicados abaixo.
