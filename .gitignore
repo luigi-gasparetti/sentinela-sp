@@ -13,3 +13,6 @@ coverage/
 # Arquivos baixados pelo ETL
 data/
 /.cache/
+
+# Configuração local do Vercel CLI
+.vercel
