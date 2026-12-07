@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --watch src/index.ts",
     "start": "node --env-file-if-exists=../../.env src/index.ts",
+    "build": "node scripts/bundle.ts",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
     "db:push": "drizzle-kit push --config drizzle.config.ts",
@@ -30,6 +31,7 @@
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "^5.1.2",
     "drizzle-kit": "^1.0.0-rc.5",
+    "esbuild": "^0.28.2",
     "supertest": "^7.3.2",
     "vitest": "^5.1.0"
   }
